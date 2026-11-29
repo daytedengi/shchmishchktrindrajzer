@@ -1,0 +1,1251 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LDStream — свой клиент LDCloud</title>
+<style>
+  :root{
+    --bg:#0e1116; --panel:#161b22; --panel2:#1c2230; --line:#2a3242;
+    --txt:#e6edf3; --dim:#8b98a9; --acc:#3b82f6; --ok:#22c55e; --warn:#f59e0b; --bad:#ef4444;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%;margin:0}
+  body{background:var(--bg);color:var(--txt);font:14px/1.4 "Segoe UI",system-ui,sans-serif;display:flex;flex-direction:column}
+  header{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:10px 14px;background:var(--panel);border-bottom:1px solid var(--line)}
+  header .brand{font-weight:700;letter-spacing:.3px;margin-right:6px}
+  header .brand span{color:var(--acc)}
+  select,button,input{background:var(--panel2);color:var(--txt);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font:inherit;outline:none}
+  select:focus,input:focus{border-color:var(--acc)}
+  button{cursor:pointer;transition:.15s}
+  button:hover{border-color:var(--acc)}
+  button.primary{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
+  button.primary:hover{filter:brightness(1.1)}
+  button.danger{background:#3a1d1d;border-color:#7f2a2a;color:#ffb4b4}
+  .spacer{flex:1}
+  #stats{display:flex;gap:14px;font-variant-numeric:tabular-nums;color:var(--dim);font-size:12px}
+  #stats b{color:var(--txt)}
+  main{flex:1;display:flex;min-height:0}
+  #stage{flex:1;position:relative;background:#000;display:flex;align-items:center;justify-content:center;overflow:hidden;outline:none;min-width:0;min-height:0}
+  video{display:block;background:#000;touch-action:none;cursor:crosshair;object-fit:contain}
+  #overlay{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none}
+  #overlay .msg{background:rgba(10,14,20,.85);border:1px solid var(--line);border-radius:12px;padding:14px 20px;text-align:center;color:var(--dim)}
+  #overlay .msg b{color:var(--txt);display:block;margin-bottom:6px;font-size:15px}
+  aside{width:330px;min-width:280px;border-left:1px solid var(--line);background:var(--panel);display:flex;flex-direction:column}
+  aside .tabs{display:flex;border-bottom:1px solid var(--line)}
+  aside .tabs button{flex:1;border:0;border-radius:0;background:transparent;padding:10px;color:var(--dim)}
+  aside .tabs button.on{color:var(--txt);border-bottom:2px solid var(--acc)}
+  .pane{flex:1;overflow:auto;padding:10px;display:none}
+  .pane.on{display:block}
+  .dev{display:flex;gap:10px;align-items:center;padding:10px;border:1px solid var(--line);border-radius:10px;margin-bottom:8px;cursor:pointer;background:var(--panel2)}
+  .dev:hover{border-color:var(--acc)}
+  .dev .dot{width:8px;height:8px;border-radius:50%;background:var(--ok);flex:0 0 auto}
+  .dev .meta{min-width:0}
+  .dev .name{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .dev .sub{color:var(--dim);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #log{font:12px/1.45 Consolas,monospace;white-space:pre-wrap;word-break:break-word;color:#b8c4d4}
+  #log .e{color:#ff9b9b}
+  #log .s{color:#7ee2a8}
+  #log .w{color:#f5c97b}
+  /* --- плавающая панель клавиш телефона (поверх стрима) --- */
+  #keybar{position:absolute;top:10px;right:10px;display:flex;gap:5px;align-items:center;background:rgba(14,17,22,.72);border:1px solid var(--line);border-radius:10px;padding:5px;z-index:9}
+  #keybar.collapsed .keybtn{display:none}
+  #keybar .keybtn{width:34px;height:34px;padding:0;font-size:15px;line-height:1;border-radius:8px}
+  #keybar .keybtn:disabled{opacity:.35;cursor:default}
+  #keybar .tog{height:34px;padding:0 8px;font-size:14px;border-radius:8px;color:var(--dim)}
+  #ctrl.editing ~ #keybar{display:none}
+  .kbbar{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);display:flex;gap:8px;align-items:center;background:rgba(14,17,22,.96);border:1px solid var(--line);border-radius:12px;padding:8px 10px;z-index:9;width:min(620px,calc(100% - 40px))}
+  .kbbar.hidden{display:none}
+  .kbbar input{flex:1;min-width:0;background:#0b0e12;border:1px solid var(--line);border-radius:8px;color:var(--text);padding:8px 10px;font-size:14px;outline:none}
+  .kbbar input:focus{border-color:var(--acc)}
+  .kbbar label{color:var(--dim);font-size:12px;display:flex;align-items:center;gap:4px;white-space:nowrap}
+  .hint{color:var(--dim);font-size:12px;padding:4px 2px 10px}
+  .row{display:flex;gap:8px;align-items:center;margin-bottom:8px}
+  .row label{color:var(--dim);font-size:12px;min-width:74px}
+  .row input,.row select{flex:1}
+  .badge{font-size:11px;padding:2px 7px;border-radius:20px;background:#1f2937;color:var(--dim)}
+  .badge.on{background:#12301f;color:#7ee2a8}
+  #updBadge{background:#12301f;color:#7ee2a8;border-color:#2f6b46;font-weight:600;padding:6px 12px}
+  #updBadge:hover{filter:brightness(1.15)}
+  #updBadge.updating{animation:updpulse 1.6s infinite}
+  @keyframes updpulse{0%,100%{box-shadow:0 0 0 0 rgba(34,197,94,.35)}50%{box-shadow:0 0 0 6px rgba(34,197,94,0)}}
+
+  /* --- слой управления (оверлей-зоны) --- */
+  #ctrl{position:absolute;inset:0;pointer-events:none;z-index:5;overflow:hidden}
+  #ctrl .zone{position:absolute;pointer-events:none;display:flex;align-items:center;justify-content:center;border-radius:50%;box-sizing:border-box;font-weight:700;color:#fff;text-shadow:0 1px 2px #000;opacity:0;transition:opacity .12s}
+  #ctrl.editing .zone{opacity:1;pointer-events:auto;cursor:move}
+  #ctrl.editing .zone.tap{border:2px solid #22c55e;background:rgba(34,197,94,.28)}
+  #ctrl.editing .zone.joy{border:2px dashed #f59e0b;background:rgba(245,158,11,.16)}
+  #ctrl.editing .zone.sel{outline:2px solid #3b82f6;outline-offset:2px}
+  #ctrl .zone .lbl{font-size:13px;user-select:none;pointer-events:none;text-align:center;line-height:1.1}
+  #ctrl .zone .rm{position:absolute;top:-9px;right:-9px;width:18px;height:18px;border-radius:50%;background:#ef4444;color:#fff;font-size:12px;line-height:18px;text-align:center;cursor:pointer;display:none;user-select:none}
+  #ctrl.editing .zone .rm{display:block}
+  #ctrl .zone .stick{position:absolute;width:34%;height:34%;border-radius:50%;background:rgba(255,255,255,.85);left:50%;top:50%;transform:translate(-50%,-50%)}
+
+  /* --- панель редактора --- */
+  #editbar{position:absolute;top:10px;left:50%;transform:translateX(-50%);display:none;gap:8px;align-items:center;background:rgba(14,17,22,.95);border:1px solid var(--line);border-radius:12px;padding:8px 12px;z-index:10;flex-wrap:wrap;justify-content:center}
+  #editbar button{font-size:12px;padding:6px 10px}
+  #editbar .sens{display:flex;align-items:center;gap:6px;color:var(--dim);font-size:12px}
+  #editbar input[type=range]{width:110px}
+  #editHint{position:absolute;bottom:14px;left:50%;transform:translateX(-50%);background:rgba(14,17,22,.92);color:var(--dim);border:1px solid var(--line);border-radius:10px;padding:7px 14px;font-size:13px;z-index:10;display:none;white-space:nowrap}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">LD<span>Stream</span></div>
+  <button id="updBadge" title="Вышла новая версия LDStream — нажми, чтобы обновиться (твои настройки и аккаунты сохранятся)" style="display:none">⬇ Обновление</button>
+  <select id="deviceSel" title="Устройство"><option value="">— загрузка устройств —</option></select>
+  <select id="fpsSel" title="FPS (через пресет качества _switch_quality)">
+    <option value="15">15 FPS</option>
+    <option value="20">20 FPS</option>
+    <option value="24">24 FPS</option>
+    <option value="30">30 FPS</option>
+    <option value="60" selected>60 FPS</option>
+  </select>
+  <select id="bitrateSel" title="Потолок битрейта (b=AS в offer, телефон ограничит)">
+    <option value="0" selected>Битрейт: авто</option>
+    <option value="500">500 кбит/с</option>
+    <option value="800">800 кбит/с</option>
+    <option value="1200">1.2 Мбит/с</option>
+    <option value="2000">2 Мбит/с</option>
+    <option value="3000">3 Мбит/с</option>
+    <option value="5000">5 Мбит/с</option>
+    <option value="8000">8 Мбит/с</option>
+    <option value="12000">12 Мбит/с</option>
+  </select>
+  <label class="badge" id="tcpBadge" title="Принудительно TCP (если UDP режется)">
+    <input type="checkbox" id="prefTcp" style="vertical-align:-1px"> TCP
+  </label>
+  <button id="connectBtn" class="primary">Подключиться</button>
+  <button id="rotBtn" title="Повернуть экран на 90°">⟳</button>
+  <button id="editBtn" title="Редактор управления (зоны)">🎮</button>
+  <button id="kbBtn" title="Клавиатура: ввод текста в приложения на телефоне">⌨</button>
+  <button id="topBtn" title="Поверх всех окон (только в приложении)" style="display:none">📌</button>
+  <button id="fsBtn">⛶</button>
+  <div class="spacer"></div>
+  <div id="stats">
+    <span>FPS <b id="sFps">—</b></span>
+    <span>Битрейт <b id="sKbps">—</b></span>
+    <span>RTT <b id="sRtt">—</b></span>
+    <span>Потери <b id="sLoss">—</b></span>
+    <span>Сбросы <b id="sDrops">0</b></span>
+    <span id="sState" class="badge">ожидание</span>
+  </div>
+</header>
+
+<main>
+  <div id="stage" tabindex="0">
+    <video id="video" autoplay playsinline muted></video>
+    <div id="ctrl"></div>
+    <div id="overlay"><div class="msg"><b>Выбери устройство и нажми «Подключиться»</b>Стрим пойдёт по WebRTC/UDP с аппаратным декодом.</div></div>
+    <div id="editbar">
+      <button id="addJoy">＋ Джойстик</button>
+      <button id="addTap">＋ Кнопка</button>
+      <button id="delZone" disabled>✕ Удалить</button>
+      <button id="zoneShrink" disabled title="Уменьшить размер зоны на 75%">−75%</button>
+      <button id="zoneGrow" disabled title="Увеличить размер зоны на 25%">+25%</button>
+      <label class="sens">Камера <input type="range" id="sensRange" min="0.1" max="1.5" step="0.05" value="0.6"><b id="sensVal">0.60</b></label>
+      <button id="editDone" class="primary">Готово</button>
+    </div>
+    <div id="editHint"></div>
+    <div id="kbbar" class="hidden">
+      <input id="kbInput" placeholder="Тапни поле ввода на телефоне, потом напиши текст здесь и нажми «Отправить»" autocomplete="off" spellcheck="false">
+      <button id="kbSend" class="primary">Отправить</button>
+      <label title="После текста нажать Enter на телефоне (отправка сообщения в чатах)"><input type="checkbox" id="kbEnter" checked>⏎ после</label>
+    </div>
+    <div id="keybar" title="Клавиши телефона">
+      <button class="keybtn" data-key="0" title="Домой">⌂</button>
+      <button class="keybtn" data-key="2" title="Назад">◀</button>
+      <button class="keybtn" data-key="1" title="Меню">☰</button>
+      <button class="keybtn" data-key="7" title="Недавние приложения (код может отличаться)">⧉</button>
+      <button class="keybtn" data-key="5" title="Стереть символ">⌫</button>
+      <button class="keybtn" data-key="6" title="Enter">⏎</button>
+      <button class="keybtn" data-key="3" title="Громкость +">🔊+</button>
+      <button class="keybtn" data-key="4" title="Громкость −">🔉−</button>
+      <button class="tog" id="keybarTog" title="Свернуть/развернуть панель клавиш">✕</button>
+    </div>
+  </div>
+
+  <aside>
+    <div class="tabs">
+      <button data-tab="devices" class="on">Устройства</button>
+      <button data-tab="session">Сессия</button>
+      <button data-tab="log">Лог</button>
+    </div>
+
+    <div class="pane on" id="pane-devices">
+      <div class="hint">Список берётся из твоего аккаунта LDCloud.</div>
+      <div id="devList"></div>
+    </div>
+
+    <div class="pane" id="pane-session">
+      <div class="row"><label>UID</label><input id="inUid" placeholder="из конфига"></div>
+      <div class="row"><label>Token</label><input id="inToken" placeholder="из конфига"></div>
+      <div class="hint" id="accHint"></div>
+      <div class="row"><label>Разрешение</label><input id="inRes" readonly value="—"></div>
+      <div class="row"><label>Поворот</label><input id="inRot" readonly value="—"></div>
+      <div class="row"><label>Кодек</label><input id="inCodec" readonly value="—"></div>
+      <div class="hint">Параметры WebRTC: UDP, без искусственного буфера, декод — GPU (Chrome/Edge).</div>
+      <div class="hint" style="border-top:1px solid var(--line);padding-top:10px;margin-top:4px">Аккаунты — телефоны всех аккаунтов попадут в список устройств.</div>
+      <div id="accList"></div>
+      <div class="row"><label>Имя</label><input id="accName" placeholder="напр. Бэкап"></div>
+      <div class="row"><label>UID</label><input id="accUid"></div>
+      <div class="row"><label>Token</label><input id="accToken"></div>
+      <div class="row">
+        <button id="accAdd" class="primary" style="flex:1">Добавить</button>
+        <button id="accAddCur" style="flex:1">Из клиента LDCloud</button>
+      </div>
+      <div class="row"><button id="accSave" style="flex:1">💾 Сохранить аккаунты</button></div>
+      <div class="hint" id="accSaveHint"></div>
+    </div>
+
+    <div class="pane" id="pane-log"><div id="log"></div></div>
+  </aside>
+</main>
+
+<script>
+"use strict";
+const EV = {
+  JOIN:"_join", JOIN_RES:"_join_res", OFFER:"_offer", ANSWER:"_answer", CANDIDATE:"_candidate",
+  TOUCH2:"_touch2", MOVE:"_move", KEY:"_key", TEXT:"_text", PING:"_ping", PONG:"_pong",
+  FORCEI:"_forceI", SWITCH_QUALITY:"_switch_quality"
+};
+const APP_VERSION = "1.0";   // версия клиента: повышай при каждом новом релизе обновления
+const UPDATE_INTERVAL = 10 * 60 * 1000;  // как часто проверять обновления (мс)
+const $ = id => document.getElementById(id);
+const video = $("video"), stage = $("stage"), logEl = $("log"), overlay = $("overlay");
+
+let session = { uid:"", token:"" };
+let accounts = [];
+let prefs = { ctrl:{}, rot:{}, ui:{} };
+let prefsTimer = null;
+let devices = [];
+let dev = null;
+let ws = null, pc = null, dc = null;
+let rotation = 0, res = { x:0, y:0 };
+let viewRot = 0;
+let pingSentAt = 0, rtt = 0, lastBytes = 0, lastTs = 0, lastLost = 0;
+let statTimer = null, pingTimer = null, reconnectTimer = null, watchdogTimer = null;
+let peerLostTimer = null, watchdogClosed = false, dropReason = "";
+let userClosed = false, connectedOnce = false;
+let pendingCandidates = [];
+let wsGen = 0;
+let reconnectDelay = 2000, fromRetry = false, retryAttempt = 0;
+let lastPongAt = 0, dropWindow = [], autoTcp = false, dropsTotal = 0, connectedAt = 0;
+let sessionStart = 0, shortLivedKicks = 0;
+
+/* ---------- утилиты ---------- */
+function log(msg, cls){
+  const t = new Date().toLocaleTimeString();
+  const div = document.createElement("div");
+  if (cls) div.className = cls;
+  div.textContent = `[${t}] ${msg}`;
+  logEl.appendChild(div);
+  logEl.scrollTop = logEl.scrollHeight;
+  while (logEl.childNodes.length > 500) logEl.removeChild(logEl.firstChild);
+}
+function setState(txt, on){
+  const b = $("sState"); b.textContent = txt;
+  b.className = "badge" + (on ? " on" : "");
+}
+function showOverlay(title, sub){
+  overlay.style.display = "flex";
+  overlay.querySelector(".msg").innerHTML = `<b>${title}</b>${sub || ""}`;
+}
+function hideOverlay(){ overlay.style.display = "none"; }
+
+function api(path, params){
+  const body = new URLSearchParams(params).toString();
+  return fetch(path, {
+    method:"POST",
+    headers:{"Content-Type":"application/x-www-form-urlencoded; charset=UTF-8"},
+    body
+  }).then(r => r.json());
+}
+function apiJson(path, obj){
+  return fetch(path, {
+    method:"POST",
+    headers:{"Content-Type":"application/json"},
+    body: JSON.stringify(obj)
+  }).then(r => r.json());
+}
+async function loadPrefs(){
+  try {
+    const p = await fetch("/api/prefs").then(r => r.json());
+    if (p && typeof p === "object"){
+      if (p.ctrl && typeof p.ctrl === "object") prefs.ctrl = p.ctrl;
+      if (p.rot && typeof p.rot === "object") prefs.rot = p.rot;
+      if (p.ui && typeof p.ui === "object") prefs.ui = p.ui;
+    }
+  } catch(e){ log("prefs: " + e.message, "w"); }
+}
+function savePrefs(){
+  clearTimeout(prefsTimer);
+  prefsTimer = setTimeout(() => { apiJson("/api/prefs", prefs).catch(()=>{}); }, 300);
+}
+
+/* ---------- устройства ---------- */
+async function loadDevices(){
+  try {
+    const all = [];
+    let ok = 0; const errs = [];
+    for (const acc of accounts){
+      let j = null;
+      try {
+        j = await api("/api/rest/cph/device/all-device", {
+          uid: acc.uid, token: acc.token,
+          orderby:0, size:100, current:1, groupId:-1, search:""
+        });
+      } catch(e){ errs.push(acc.name + ": " + e.message); continue; }
+      if (!j || j.code !== 0){ errs.push(acc.name + ": " + (j && (j.msg || j.code))); continue; }
+      const recs = (j.data && j.data.records) || [];
+      for (const d of recs){ d.accUid = acc.uid; d.accToken = acc.token; d.accName = acc.name; }
+      all.push(...recs);
+      ok++;
+    }
+    devices = all;
+    const sel = $("deviceSel");
+    sel.innerHTML = "";
+    if (!devices.length){
+      sel.innerHTML = '<option value="">нет устройств</option>';
+      if (errs.length) log("Ошибки аккаунтов: " + errs.join("; "), "e");
+      else log("Устройств нет (или истёк тариф).", "w");
+      return;
+    }
+    const multi = accounts.length > 1;
+    for (const d of devices){
+      const o = document.createElement("option");
+      o.value = d.deviceId;
+      o.textContent = (multi ? d.accName + ": " : "") + `${d.note || d.alias || d.deviceId} · ${d.cardTypeDesc || d.cardType} · ${d.deviceId}`;
+      sel.appendChild(o);
+    }
+    const list = $("devList");
+    list.innerHTML = "";
+    for (const d of devices){
+      const el = document.createElement("div");
+      el.className = "dev";
+      el.innerHTML = `<div class="dot"></div>
+        <div class="meta">
+          <div class="name">${escapeHtml(d.note || d.alias || String(d.deviceId))}</div>
+          <div class="sub">${escapeHtml(d.accName ? d.accName + " · " : "")}${escapeHtml(d.deviceId)} · ${escapeHtml(d.cardTypeDesc || "")} · ${escapeHtml(d.area || "")}</div>
+        </div>`;
+      el.onclick = () => { $("deviceSel").value = d.deviceId; connect(); };
+      list.appendChild(el);
+    }
+    if (errs.length) log("Частично: " + errs.join("; "), "w");
+    log(`Устройств: ${devices.length} (аккаунтов: ${ok}/${accounts.length})`, "s");
+  } catch(e){
+    log("Ошибка списка устройств: " + e.message, "e");
+    showOverlay("Сервер не отвечает", e.message);
+  }
+}
+function escapeHtml(s){ return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+/* ---------- WebSocket протокол ---------- */
+function send(eventName, data){
+  if (!ws || ws.readyState !== WebSocket.OPEN) { log("send " + eventName + ": ws не открыт", "w"); return; }
+  ws.send(JSON.stringify({ eventType:"1", eventName, data }));
+}
+/* нажатие клавиши телефона: down + up. У _touch2 down=type 0, up=type 2; у _key up — type 1. */
+function sendKey(code){
+  if (!ws || ws.readyState !== WebSocket.OPEN) return;
+  send(EV.KEY,{type:0,x:code});
+  setTimeout(()=>send(EV.KEY,{type:1,x:code}), 60);
+  log("→ _key down+up, код "+code, "w");
+}
+
+function join(){
+  const q = qualityFromFps();
+  send(EV.JOIN, {
+    uid: session.uid, token: session.token, type: 0,
+    phoneId: dev.phoneId,
+    user_agent: navigator.userAgent,
+    browser_name: "chrome", browser_ver: "131.0.0.0",
+    phone_os: "Windows", phone_ver: "10",
+    client_ip: "", quality: q
+  });
+  log("→ _join (quality=" + q + ", fps=" + $("fpsSel").value + ")", "w");
+}
+
+/* FPS-пресет → официальный quality 0..3 (сервер сам меняет битрейт/FPS кодека) */
+function qualityFromFps(){
+  const f = Number($("fpsSel").value) || 60;
+  if (f <= 20) return 0;  // плавно
+  if (f <= 24) return 1;  // обычно
+  if (f <= 30) return 2;  // высоко
+  return 3;               // максимум
+}
+
+/* вставить потолок битрейта в медиа-секцию видео offer'а.
+   b=AS — RFC-полоса, a=x-google-max-bitrate (в бит/с) — его читает libwebrtc
+   (ZLMediaKit на телефоне) и ограничивает send-битрейт энкодера.
+   kbps=0 → без потолка, SDP не трогаем. */
+function patchSdpBitrate(sdp, kbps){
+  if (!kbps) return sdp;
+  const k = Math.round(kbps);
+  const out = [];
+  for (const l of String(sdp).split("\r\n")){
+    out.push(l);
+    if (/^m=video\b/i.test(l)){
+      out.push("b=AS:" + k);
+      out.push("a=x-google-max-bitrate:" + (k * 1000));
+    }
+  }
+  return out.join("\r\n");
+}
+
+/* пере-negotiation: пересоздать offer с текущим потолком битрейта */
+async function applyBitrate(){
+  if (!pc) return;
+  const kbps = Number($("bitrateSel").value) || 0;
+  const offer = await pc.createOffer();
+  offer.sdp = patchSdpBitrate(offer.sdp, kbps);
+  await pc.setLocalDescription(offer);
+  send(EV.OFFER, { sdp: offer, preferred_tcp: $("prefTcp").checked });
+  log("→ _offer (пере-negotiation, b=AS=" + (kbps || "авто") + ")", "w");
+}
+
+/* подмена адреса/порта кандидатов на публичный релей */
+function patchSdp(text){
+  const port = String(Number(dev.accessPort) + 2);
+  let lines = String(text).split("\r\n").filter(l => !l.includes("msid:zlmediakit-mslabel zlmediakit-label"));
+  lines = lines.map(l => {
+    if (l.indexOf("candidate:") !== -1){
+      const p = l.split(" ");
+      if (p.length > 5){ p[4] = dev.publicIp; p[5] = port; }
+      return p.join(" ");
+    }
+    return l;
+  });
+  return lines.join("\r\n");
+}
+function patchCandidate(c){
+  try {
+    const p = String(c).split(" ");
+    if (p.length > 5){ p[4] = dev.publicIp; p[5] = String(Number(dev.accessPort) + 2); }
+    return p.join(" ");
+  } catch(e){ return c; }
+}
+
+async function startPeer(){
+  if (pc) { try{pc.close();}catch(e){} pc = null; }
+  pc = new RTCPeerConnection({ iceServers: [], bundlePolicy: "max-bundle" });
+  pc.addTransceiver("video", { direction:"recvonly" });
+  pc.addTransceiver("audio", { direction:"recvonly" });
+
+  try {
+    dc = pc.createDataChannel("MessageChannel", { ordered:true });
+    dc.onopen = () => log("dataChannel открыт", "s");
+  } catch(e){}
+
+  pc.ontrack = (e) => {
+    log("получен трек: " + e.track.kind, "s");
+    const stream = (e.streams && e.streams[0]) ? e.streams[0] : new MediaStream([e.track]);
+    video.srcObject = stream;
+    video.play().catch(err => log("autoplay: " + err.message, "w"));
+    hideOverlay();
+  };
+  pc.onicecandidate = (e) => {
+    if (e.candidate) send(EV.CANDIDATE, {
+      candidate: e.candidate.candidate, sdpMid: e.candidate.sdpMid, sdpMLineIndex: e.candidate.sdpMLineIndex
+    });
+  };
+  pc.onconnectionstatechange = () => {
+    const s = pc.connectionState;
+    log("peer: " + s, s === "connected" ? "s" : (s === "failed" ? "e" : ""));
+    setState(s, s === "connected");
+    if (s === "connected"){
+      connectedOnce = true;
+      setTimeout(() => send(EV.FORCEI, {}), 800);
+      setCodecInfo();
+    }
+    if (s === "failed"){
+      dropReason = "peer failed";
+      showOverlay("Соединение потеряно", "Пробую переподключиться...");
+      scheduleReconnect();
+      return;
+    }
+    if (s === "disconnected"){
+      // короткий обрыв UDP-канала — WebRTC сам восстанавливается за пару секунд.
+      // Рвать сразу = самому устраивать сброс на каждый сетевой всплеск.
+      // Даём 6 c на самовосстановление, реконнект только если не вернулся.
+      if (peerLostTimer == null){
+        dropReason = "peer disconnected";
+        peerLostTimer = setTimeout(() => {
+          peerLostTimer = null;
+          if (!pc || pc.connectionState === "connected") return;
+          showOverlay("Соединение потеряно", "Пробую переподключиться...");
+          scheduleReconnect();
+        }, 6000);
+      }
+    }
+  };
+  pc.oniceconnectionstatechange = () => log("ice: " + pc.iceConnectionState);
+
+  const offer = await pc.createOffer();
+  offer.sdp = patchSdpBitrate(offer.sdp, Number($("bitrateSel").value) || 0);
+  await pc.setLocalDescription(offer);
+  send(EV.OFFER, { sdp: offer, preferred_tcp: $("prefTcp").checked });
+  log("→ _offer (preferred_tcp=" + $("prefTcp").checked + ", b=AS=" + (Number($("bitrateSel").value) || "авто") + ")", "w");
+  startStats();
+}
+
+async function onMessage(raw){
+  let m; try { m = JSON.parse(raw); } catch(e){ return; }
+  const ev = m.eventName, data = m.data;
+  if (ev === EV.PONG){ rtt = pingSentAt ? Date.now() - pingSentAt : rtt; lastPongAt = Date.now(); $("sRtt").textContent = Math.round(rtt) + " мс"; return; }
+
+  if (ev === EV.JOIN_RES){
+    if (!data || data.code !== 0){
+      log("_join_res ошибка: " + JSON.stringify(data), "e");
+      showOverlay("Сервер отклонил подключение", (data && data.msg) || "");
+      return;
+    }
+    reconnectDelay = 2000; retryAttempt = 0;
+    connectedAt = Date.now();
+    sessionStart = Date.now();
+    lastPongAt = Date.now();
+    rotation = data.rotation || 0;
+    res = { x: Number(data.x) || 0, y: Number(data.y) || 0 };
+    $("inRes").value = `${res.x}×${res.y}`;
+    const saved = dev ? prefs.rot[dev.deviceId] : null;
+    viewRot = saved != null ? normalizeRot(Number(saved)) : defaultViewRot(rotation);
+    applyRotation();
+    log(`_join_res ok · ${res.x}×${res.y} · rotate ${rotation}`, "s");
+    startPeer().catch(e => log("startPeer: " + e.message, "e"));
+    return;
+  }
+
+  if (ev === EV.ANSWER){
+    try {
+      const sdp = { type:"answer", sdp: patchSdp(data.sdp.sdp) };
+      await pc.setRemoteDescription(sdp);
+      log("← _answer (setRemoteDescription ok)", "s");
+      for (const c of pendingCandidates){ try { await pc.addIceCandidate(c); } catch(_){} }
+      pendingCandidates = [];
+    } catch(e){ log("_answer: " + e.message, "e"); }
+    return;
+  }
+
+  if (ev === EV.CANDIDATE){
+    const c = {
+      candidate: patchCandidate(data.candidate),
+      sdpMid: (data.sdpMid != null && data.sdpMid !== "") ? data.sdpMid : "0",
+      sdpMLineIndex: (data.sdpMLineIndex != null) ? data.sdpMLineIndex : 0
+    };
+    if (!pc || !pc.remoteDescription){ pendingCandidates.push(c); return; }
+    try { await pc.addIceCandidate(c); }
+    catch(e){ log("addIceCandidate: " + e.message, "w"); }
+    return;
+  }
+
+  if (ev === EV.CONNECT_OK) log("← CONNECT_OK", "s");
+  if (ev === EV.NOTIFY) log("← notify " + JSON.stringify(data).slice(0,160));
+}
+
+function connect(){
+  const id = $("deviceSel").value;
+  if (!id){ return; }
+  dev = devices.find(d => String(d.deviceId) === String(id));
+  if (!dev){ return; }
+  session.uid = dev.accUid || session.uid;
+  session.token = dev.accToken || session.token;
+  loadCtrl(); renderZones();
+  const gen = ++wsGen;
+  if (!fromRetry){ reconnectDelay = 2000; retryAttempt = 0; }
+  fromRetry = false;
+  userClosed = false; connectedOnce = false;
+  dropReason = "";
+  clearTimeout(reconnectTimer);
+  clearTimeout(peerLostTimer); peerLostTimer = null;
+  pendingCandidates = [];
+  if (ws){ try{ws.close();}catch(e){} ws = null; }
+  if (pc){ try{pc.close();}catch(e){} pc = null; }
+  stopStats();
+
+  $("inCodec").value = "—";
+  setState("подключение", false);
+  showOverlay("Подключаюсь к " + (dev.note || dev.alias || dev.deviceId), "ws://" + dev.publicIp + ":" + dev.accessPort + "/ws");
+
+  const url = `ws://${dev.publicIp}:${dev.accessPort}/ws`;
+  log("WS → " + url, "w");
+  ws = new WebSocket(url);
+
+  ws.onopen = () => {
+    log("WS открыт", "s");
+    setState("ws ok", false);
+    lastPongAt = Date.now();
+    setKeysEnabled(true);
+    join();
+  };
+  ws.onmessage = (e) => onMessage(e.data);
+  ws.onerror = () => log("WS ошибка", "e");
+  ws.onclose = (e) => {
+    if (gen !== wsGen) return; // устаревший сокет — уже есть более новый
+    if (!dropReason) dropReason = "WS закрыт (code " + e.code + ")";
+    log("WS закрыт (code " + e.code + ", причина: " + dropReason + ")", "e");
+    setState("ws закрыт", false);
+    setKeysEnabled(false);
+    if (userClosed) return;
+    // анализируем «жизнь» сессии: жила долго — норма, выбили сразу — копим счётчик
+    if (sessionStart){
+      const life = Date.now() - sessionStart;
+      if (life >= 15000){ shortLivedKicks = 0; reconnectDelay = 2000; }
+      else shortLivedKicks++;
+      log(`сессия прожила ${(life/1000).toFixed(1)} c (коротких отвалов: ${shortLivedKicks})`, "w");
+    }
+    scheduleReconnect();
+  };
+}
+
+function scheduleReconnect(){
+  if (userClosed) return;
+  // регистрируем отвал для авто-TCP
+  dropWindow = dropWindow.filter(t => Date.now() - t < 120000);
+  dropWindow.push(Date.now());
+  dropsTotal++;
+  $("sDrops").textContent = dropsTotal;
+  if (!autoTcp && dropWindow.length >= 3){
+    autoTcp = true;
+    $("prefTcp").checked = true;
+    log("3 отвала за 2 мин — автоматически включаю TCP-медиа", "w");
+  }
+  let delay = reconnectDelay;
+  if (shortLivedKicks >= 3){
+    delay = 30000;
+    log(`Подряд ${shortLivedKicks} коротких сессий — похоже, лимит одновременных сессий на аккаунте. Пауза 30 с, штурмовать не буду.`, "e");
+    showOverlay("Лимит сессий?", "Сервер отключает новые сессии через пару секунд. Закрой остальные клиенты LDCloud и подожди — сам попробую через 30 с.");
+  } else {
+    reconnectDelay = Math.min(reconnectDelay * 2, 30000);
+  }
+  retryAttempt++;
+  clearTimeout(reconnectTimer);
+  log(`отвал (${dropReason || "?"}) · переподключение через ${(delay/1000).toFixed(1)} c (попытка ${retryAttempt})…`, "w");
+  showOverlay("Переподключение…", "попытка " + retryAttempt + " · через " + (delay/1000).toFixed(1) + " c");
+  reconnectTimer = setTimeout(() => {
+    if (userClosed) return;
+    fromRetry = true;
+    connect();
+  }, delay);
+}
+
+function disconnect(){
+  userClosed = true;
+  clearTimeout(reconnectTimer);
+  clearTimeout(peerLostTimer); peerLostTimer = null;
+  stopStats();
+  if (ws){ try{ws.close();}catch(e){} ws = null; }
+  if (pc){ try{pc.close();}catch(e){} pc = null; }
+  video.srcObject = null;
+  setState("отключено", false);
+  showOverlay("Отключено", "Выбери устройство и нажми «Подключиться».");
+}
+
+/* ---------- статистика ---------- */
+function startStats(){
+  stopStats();
+  lastBytes = 0; lastLost = 0; lastTs = 0;
+  pingTimer = setInterval(() => { pingSentAt = Date.now(); send(EV.PING, {}); }, 5000);
+  watchdogTimer = setInterval(() => {
+    // если peer "connected", но сервер не отвечает _pong дольше 20 c — канал мёртв, закрываем
+    if (pc && pc.connectionState === "connected" && ws && ws.readyState === WebSocket.OPEN && Date.now() - lastPongAt > 20000){
+      dropReason = "нет _pong 20 c";
+      log("нет _pong 20 c — перезакрываю WS", "w");
+      try { ws.close(); } catch(_){}
+    }
+  }, 5000);
+  statTimer = setInterval(async () => {
+    if (!pc) return;
+    try {
+      const s = await pc.getStats();
+      let inbound = null, pair = null;
+      s.forEach(r => {
+        if (r.type === "inbound-rtp" && (r.kind === "video" || r.mediaType === "video")) inbound = r;
+        if (r.type === "candidate-pair" && r.state === "succeeded" && (r.nominated || r.selected)) pair = r;
+        if (r.type === "candidate-pair" && r.state === "succeeded" && !pair) pair = r;
+      });
+      if (pair && pair.currentRoundTripTime != null){
+        rtt = pair.currentRoundTripTime * 1000;
+        $("sRtt").textContent = Math.round(rtt) + " мс";
+      }
+      if (inbound){
+        $("sFps").textContent = inbound.framesPerSecond || "—";
+        if (inbound.frameWidth) $("inRes").value = `${inbound.frameWidth}×${inbound.frameHeight}`;
+        const now = inbound.timestamp || performance.now();
+        if (lastBytes && lastTs && now > lastTs){
+          const kbps = Math.round((inbound.bytesReceived - lastBytes) * 8 / (now - lastTs));
+          $("sKbps").textContent = kbps + " кбит/с";
+        }
+        lastBytes = inbound.bytesReceived; lastTs = now;
+        if (lastLost >= 0 && inbound.packetsLost >= 0){
+          const dl = inbound.packetsLost - lastLost;
+          $("sLoss").textContent = (inbound.packetsLost || 0) + (dl > 0 ? ` (+${dl})` : "");
+        }
+        lastLost = inbound.packetsLost;
+      }
+      if ($("inCodec").value === "—") setCodecInfo();
+    } catch(e){}
+  }, 1000);
+}
+function stopStats(){
+  if (peerLostTimer) clearTimeout(peerLostTimer), peerLostTimer = null;
+  if (statTimer) clearInterval(statTimer), statTimer = null;
+  if (pingTimer) clearInterval(pingTimer), pingTimer = null;
+  if (watchdogTimer) clearInterval(watchdogTimer), watchdogTimer = null;
+}
+
+function setCodecInfo(){
+  if (!pc) return;
+  pc.getStats().then(s => {
+    s.forEach(r => {
+      if (r.type === "codec" && r.mimeType && /video/i.test(r.mimeType)){
+        if (!$("inCodec").value || $("inCodec").value === "—") $("inCodec").value = r.mimeType + " " + (r.clockRate || "");
+      }
+    });
+  }).catch(()=>{});
+}
+
+/* ---------- поворот экрана ---------- */
+function normalizeRot(r){ r = ((r % 360) + 360) % 360; return r; }
+function rotKey(){ return "ldstream_rot_" + (dev ? dev.deviceId : ""); }
+function defaultViewRot(serverRotation){
+  // сервер сообщает rotation=90, но картинка при повороте +90 выходит «вверх ногами»,
+  // поэтому базовый угол берём со знаком «-» и даём поправить кнопкой (сохраняется в localStorage)
+  return normalizeRot(-(serverRotation || 0));
+}
+function applyRotation(){
+  const rot = normalizeRot(viewRot);
+  const vw = video.videoWidth || (res.x || 720);
+  const vh = video.videoHeight || (res.y || 1280);
+  const sw = stage.clientWidth || 1;
+  const sh = stage.clientHeight || 1;
+  const cw = (rot === 90 || rot === 270) ? vh : vw;
+  const ch = (rot === 90 || rot === 270) ? vw : vh;
+  const scale = Math.min(sw / cw, sh / ch);
+  const W = vw * scale, H = vh * scale;
+  // Видео центрируется АБСОЛЮТНО (как зоны). Flexbox не умеет центрировать повёрнутый/высокий
+  // элемент: лейаут-бокс (720×1280 при 270°) сжимался и прижимался к левому краю сцены,
+  // transform-origin отсчитывался от смещённого бокса — и повёрнутый стрим «съезжал за экран».
+  // left/top 50% + margin −W/2/−H/2 ставят центр бокса в центр сцены, поворот идёт вокруг него.
+  video.style.position = "absolute";
+  video.style.left = "50%";
+  video.style.top = "50%";
+  video.style.margin = "0";
+  video.style.width = W + "px";
+  video.style.height = H + "px";
+  video.style.marginLeft = (-W / 2) + "px";
+  video.style.marginTop = (-H / 2) + "px";
+  video.style.transformOrigin = "center center";
+  video.style.transform = `rotate(${rot}deg)`;
+  $("inRot").value = viewRot + "°";
+  layoutZones();
+}
+window.addEventListener("resize", () => { if (res.x){ applyRotation(); layoutZones(); } });
+video.addEventListener("loadeddata", layoutZones);
+video.addEventListener("resize", layoutZones);
+
+/* ---------- ввод: мультитач-менеджер ---------- */
+const MT = {
+  points: new Map(),
+  free(){ let id=0; while(this.points.has(id)) id++; return id; },
+  list(){ const a=[]; for(const [id,p] of this.points) a.push({id,x:Math.round(p.x),y:Math.round(p.y)}); return a; },
+  down(x,y){
+    const id=this.free(), wasEmpty=this.points.size===0;
+    this.points.set(id,{x,y});
+    if(wasEmpty) send(EV.TOUCH2,{type:0,x:Math.round(x),y:Math.round(y)});
+    else send(EV.MOVE,this.list());
+    return id;
+  },
+  move(id,x,y){ if(!this.points.has(id)) return; this.points.set(id,{x,y}); send(EV.MOVE,this.list()); },
+  up(id){
+    if(!this.points.has(id)) return;
+    const p=this.points.get(id); this.points.delete(id);
+    if(this.points.size===0) send(EV.TOUCH2,{type:2,x:Math.round(p.x),y:Math.round(p.y)});
+    else send(EV.MOVE,this.list());
+  },
+  has(){ return this.points.size>0; }
+};
+
+/* ---------- зоны управления ---------- */
+let zones=[], sens=0.6, editing=false, selZone=null, bindKey=false, keysDown={};
+let joyActive=false, joyId=null, zoneDrag=null;
+function ctrlKey(){ return "ldstream_ctrl_"+(dev?dev.deviceId:""); }
+function saveCtrl(){
+  if (!dev) return;
+  prefs.ctrl[dev.deviceId] = { zones, sens };
+  savePrefs();
+}
+function loadCtrl(){
+  zones=[]; sens=0.6;
+  const d = dev ? (prefs.ctrl[dev.deviceId] || null) : null;
+  if (d && Array.isArray(d.zones)){
+    zones = d.zones;
+    if (typeof d.sens === "number") sens = d.sens;
+  } else {
+    // миграция из localStorage для тех, кто настраивал раньше в браузере
+    try{
+      const old = JSON.parse(localStorage.getItem(ctrlKey()));
+      if (old && Array.isArray(old.zones)){
+        zones = old.zones;
+        if (typeof old.sens === "number") sens = old.sens;
+        saveCtrl();
+      }
+    }catch(_){}
+  }
+}
+function videoDims(){
+  const wEl=video.clientWidth, hEl=video.clientHeight;
+  if(wEl&&hEl){
+    // при rotate 90/270 getBoundingClientRect возвращает ГАБАРИТНЫЙ (повёрнутый) прямоугольник,
+    // поэтому центр берём из его половины, а не из неповёрнутых wEl/hEl
+    const r=video.getBoundingClientRect();
+    return {wEl,hEl,cx:r.left+r.width/2,cy:r.top+r.height/2};
+  }
+  const vw=res.x||720, vh=res.y||1280, rot=normalizeRot(viewRot);
+  const cw=(rot===90||rot===270)?vh:vw, ch=(rot===90||rot===270)?vw:vh;
+  const sw=stage.clientWidth, sh=stage.clientHeight, sc=Math.min(sw/cw,sh/ch);
+  const st=stage.getBoundingClientRect();
+  return { wEl:vw*sc, hEl:vh*sc, cx:st.left+sw/2, cy:st.top+sh/2 };
+}
+function videoPoint(clientX,clientY){
+  const {wEl,hEl,cx,cy}=videoDims(), th=normalizeRot(viewRot)*Math.PI/180;
+  let X=clientX-cx, Y=clientY-cy;
+  let ux=X*Math.cos(th)+Y*Math.sin(th), vy=-X*Math.sin(th)+Y*Math.cos(th);
+  let u=ux/wEl+0.5, v=vy/hEl+0.5;
+  u=Math.max(0,Math.min(1,u)); v=Math.max(0,Math.min(1,v));
+  return {x:Math.round(u*1000), y:Math.round(v*1000)};
+}
+function videoToScreen(u,v){
+  const {wEl,hEl,cx,cy}=videoDims(), th=normalizeRot(viewRot)*Math.PI/180;
+  let X=(u/1000-0.5)*wEl, Y=(v/1000-0.5)*hEl;
+  return { x:cx+X*Math.cos(th)-Y*Math.sin(th), y:cy+X*Math.sin(th)+Y*Math.cos(th) };
+}
+function layoutZones(){
+  const wrap=$("ctrl");
+  const st=stage.getBoundingClientRect();
+  const {wEl,hEl}=videoDims();
+  const minD=Math.min(wEl||720,hEl||1280);
+  for(const z of zones){
+    const el=wrap.querySelector(`[data-zid="${z.id}"]`); if(!el) continue;
+    const p=videoToScreen(z.x,z.y), d=z.size/100*minD;
+    el.style.left=(p.x-st.left)+"px"; el.style.top=(p.y-st.top)+"px";
+    el.style.width=d+"px"; el.style.height=d+"px";
+    el.style.marginLeft=(-d/2)+"px"; el.style.marginTop=(-d/2)+"px";
+  }
+}
+function renderZones(){
+  const wrap=$("ctrl"); wrap.innerHTML="";
+  for(const z of zones){
+    const el=document.createElement("div");
+    el.className="zone "+(z.type==="joystick"?"joy":"tap");
+    el.dataset.zid=z.id;
+    el.innerHTML=`<div class="lbl">${escapeHtml(z.label||"")}</div>${z.type==="joystick"?'<div class="stick"></div>':''}<div class="rm" title="удалить">✕</div>`;
+    el.addEventListener("pointerdown",(e)=>{
+      e.stopPropagation(); e.preventDefault();
+      if(!editing||e.target.classList.contains("rm")) return;
+      selectZone(z);
+      zoneDrag={z,pid:e.pointerId};
+      try{ el.setPointerCapture(e.pointerId); }catch(_){}
+    });
+    el.addEventListener("dblclick",(e)=>{ if(editing&&z.type==="tap"){ selectZone(z); bindKey=true; $("editHint").textContent="Нажми клавишу для кнопки…"; $("editHint").style.display="block"; } });
+    el.querySelector(".rm").addEventListener("click",(e)=>{ e.stopPropagation(); zones=zones.filter(x=>x.id!==z.id); if(selZone===z)selZone=null; renderZones(); saveCtrl(); });
+    wrap.appendChild(el);
+  }
+  layoutZones(); updateEditBar();
+}
+function selectZone(z){ selZone=z; bindKey=false; $("editHint").style.display="none"; for(const el of $("ctrl").children) el.classList.toggle("sel",el.dataset.zid===z.id); updateEditBar(); }
+function updateEditBar(){
+  $("delZone").disabled=!selZone;
+  $("zoneShrink").disabled=!selZone;
+  $("zoneGrow").disabled=!selZone;
+  if(selZone&&selZone.type==="tap"){ $("editHint").textContent="Клавиша: "+(selZone.key||"—")+" · размер "+Math.round(selZone.size)+"% · двойной клик — назначить · перетащи — переместить"; $("editHint").style.display="block"; }
+  else if(selZone&&selZone.type==="joystick"){ $("editHint").textContent="WASD-джойстик · размер "+Math.round(selZone.size)+"% · перетащи на игровой джойстик"; $("editHint").style.display="block"; }
+  else $("editHint").style.display="none";
+}
+function scaleZone(f){
+  if(!selZone) return;
+  selZone.size = Math.max(2, Math.min(60, Math.round(selZone.size*f)));
+  layoutZones(); saveCtrl(); updateEditBar();
+}
+function newZone(type){
+  if(!dev){ log("Сначала выбери устройство — профиль зон хранится на устройство", "w"); return; }
+  zones.push({id:"z"+Date.now()+"_"+Math.floor(Math.random()*1e4),type,x:500,y:500,size:type==="joystick"?16:11,key:"",label:type==="joystick"?"WASD":"кнопка"});
+  renderZones(); saveCtrl();
+}
+function prettyKey(c){ if(/^Digit/.test(c))return c.slice(5); if(/^Key/.test(c))return c.slice(3); if(c==="Space")return "SPACE"; if(c==="ShiftLeft")return "SHIFT"; if(c==="ControlLeft")return "CTRL"; return c; }
+function flashZone(z){ const el=$("ctrl").querySelector(`[data-zid="${z.id}"]`); if(el){ el.style.opacity=".55"; setTimeout(()=>{ el.style.opacity=""; },130); } }
+
+/* ---------- камера (ЛКМ drag=вращение, клик=тап) ---------- */
+const cam={active:false,id:null,ox:500,oy:500,startX:0,startY:0};
+const CAM_C={x:500,y:500};
+const CAM_LIM=3, CAM_EDGE=997; // границы упора пальца на экране телефона
+function tapAt(x,y){
+  if(!pc||pc.connectionState!=="connected") return;
+  x=Math.max(0,Math.min(1000,x)); y=Math.max(0,Math.min(1000,y));
+  if(MT.points.size===0){ send(EV.TOUCH2,{type:0,x,y}); setTimeout(()=>send(EV.TOUCH2,{type:2,x,y}),60); }
+  else{ const id=MT.down(x,y); setTimeout(()=>MT.up(id),60); }
+}
+stage.addEventListener("pointerdown",(e)=>{
+  // камеру и тапы запускает только ЛКМ (тач по определению button=0); правая/средняя — не трогаем
+  if(!pc||pc.connectionState!=="connected"||editing) return;
+  if(e.button!==0) return;
+  stage.focus(); cam.active=false; cam.ox=CAM_C.x; cam.oy=CAM_C.y; cam.startX=e.clientX; cam.startY=e.clientY;
+  try{ stage.setPointerCapture(e.pointerId); }catch(_){}
+  e.preventDefault();
+});
+stage.addEventListener("pointermove",(e)=>{
+  if(!pc||pc.connectionState!=="connected"||editing) return;
+  if(!e.buttons) return; // кнопка не зажата — камера не двигается
+  const dx=e.clientX-cam.startX, dy=e.clientY-cam.startY;
+  if(!cam.active){
+    if(Math.hypot(dx,dy)>6) cam.active=true, cam.id=MT.down(CAM_C.x,CAM_C.y);
+    else return;
+  }
+  // экран повёрнут (viewRot) — переводим дельту мыши в систему телефона тем же обратным
+  // поворотом, что и тапы (videoPoint); при 0° матрица единичная, при 180° меняет знак
+  const th = normalizeRot(viewRot)*Math.PI/180, cos = Math.cos(th), sin = Math.sin(th);
+  let nx = cam.ox + (dx*cos + dy*sin) * sens;
+  let ny = cam.oy + (-dx*sin + dy*cos) * sens;
+  if (nx < CAM_LIM || nx > CAM_EDGE || ny < CAM_LIM || ny > CAM_EDGE){
+    // палец упёрся в край экрана телефона: коротко поднимаем и переносим в центр —
+    // вращение продолжается без «мёртвой зоны» (мышь бесконечна, экран телефона нет)
+    MT.move(cam.id, Math.max(CAM_LIM,Math.min(CAM_EDGE,nx)), Math.max(CAM_LIM,Math.min(CAM_EDGE,ny)));
+    MT.up(cam.id);
+    cam.id = MT.down(CAM_C.x, CAM_C.y);
+    cam.ox = CAM_C.x; cam.oy = CAM_C.y;
+    cam.startX = e.clientX; cam.startY = e.clientY;
+    e.preventDefault();
+    return;
+  }
+  MT.move(cam.id, nx, ny);
+  e.preventDefault();
+});
+stage.addEventListener("pointerup",(e)=>{
+  if(editing) return;
+  if(cam.active){ MT.up(cam.id); cam.active=false; }
+  else if(e.button===0){ const p=videoPoint(e.clientX,e.clientY); tapAt(p.x,p.y); }
+});
+stage.addEventListener("pointercancel",()=>{ if(cam.active){ MT.up(cam.id); cam.active=false; } });
+stage.addEventListener("contextmenu",e=>e.preventDefault());
+document.addEventListener("pointermove",(e)=>{ if(zoneDrag){ const p=videoPoint(e.clientX,e.clientY); zoneDrag.z.x=p.x; zoneDrag.z.y=p.y; layoutZones(); saveCtrl(); } });
+document.addEventListener("pointerup",(e)=>{ if(zoneDrag&&e.pointerId===zoneDrag.pid) zoneDrag=null; });
+
+/* ---------- клавиатура ---------- */
+const JOYKEYS=["KeyW","KeyA","KeyS","KeyD"];
+function joyUpdate(){
+  const z=zones.find(x=>x.type==="joystick"); if(!z) return;
+  let dx=0,dy=0;
+  if(keysDown.KeyW)dy-=1; if(keysDown.KeyS)dy+=1; if(keysDown.KeyA)dx-=1; if(keysDown.KeyD)dx+=1;
+  if(dx||dy){
+    // WASD задаёт направление ВИДИМОЕ на экране; при повороте вида переводим дельту
+    // в систему телефона тем же обратным поворотом, что и тапы/драг (иначе «перевёрнут»)
+    const th = normalizeRot(viewRot)*Math.PI/180, cos = Math.cos(th), sin = Math.sin(th);
+    const ox = dx, oy = dy;
+    dx = ox*cos + oy*sin;
+    dy = -ox*sin + oy*cos;
+    // Экран телефона не квадратный: x:0..1000 → res.x px, y:0..1000 → res.y px.
+    // Чтобы стик двигался по НАСТОЯЩЕЙ окружности (одинаковое физическое смещение в любом
+    // направлении — иначе диагональ «уезжает» в длинную ось), смещения по осям считаем
+    // отдельно: радиус задаём в пикселях (по длинной оси, чтобы одинарные нажатия не ослабли).
+    const w = res.x||720, h = res.y||1280;
+    const ux = dx/Math.hypot(dx,dy), uy = dy/Math.hypot(dx,dy);
+    const rpx = (z.size/100) * Math.max(w,h) * 0.7;
+    const nx = Math.max(0, Math.min(1000, z.x + ux * rpx * 1000 / w));
+    const ny = Math.max(0, Math.min(1000, z.y + uy * rpx * 1000 / h));
+    if(!joyActive){ joyActive=true; joyId=MT.down(z.x,z.y); }
+    MT.move(joyId,nx,ny);
+  }else if(joyActive){ MT.move(joyId,z.x,z.y); MT.up(joyId); joyActive=false; joyId=null; }
+}
+document.addEventListener("keydown",(e)=>{
+  if(editing&&bindKey){
+    if(selZone&&selZone.type==="tap"&&e.code){ selZone.key=e.code; selZone.label=prettyKey(e.code); bindKey=false; $("editHint").style.display="none"; renderZones(); saveCtrl(); e.preventDefault(); }
+    else if(e.code==="Escape"){ bindKey=false; $("editHint").style.display="none"; }
+    return;
+  }
+  if(!pc||pc.connectionState!=="connected") return;
+  if(e.target&&/^(input|textarea|select)$/i.test(e.target.tagName)) return;
+  if(JOYKEYS.includes(e.code)){ keysDown[e.code]=true; e.preventDefault(); joyUpdate(); return; }
+  const z=zones.find(x=>x.type==="tap"&&x.key===e.code);
+  if(z){ e.preventDefault(); if(!e.repeat){ tapAt(z.x,z.y); flashZone(z); } return; }
+  if(e.code==="Backspace"){ sendKey(5); e.preventDefault(); return; }
+  if(e.code==="Enter"){ sendKey(6); e.preventDefault(); return; }
+  if(e.key.length===1&&!e.ctrlKey&&!e.altKey&&!e.metaKey){ send(EV.TEXT,{msg:e.key}); e.preventDefault(); }
+});
+document.addEventListener("keyup",(e)=>{ if(JOYKEYS.includes(e.code)&&keysDown[e.code]){ keysDown[e.code]=false; joyUpdate(); } });
+/* ---------- клавиши телефона: панель поверх стрима ---------- */
+const keybar = $("keybar");
+keybar.querySelectorAll(".keybtn").forEach(b=>{ b.onclick=()=>sendKey(Number(b.dataset.key)); });
+keybar.addEventListener("pointerdown",e=>e.stopPropagation());
+keybar.addEventListener("pointermove",e=>e.stopPropagation());
+keybar.addEventListener("pointerup",e=>e.stopPropagation());
+$("keybarTog").onclick=(e)=>{
+  e.stopPropagation();
+  keybar.classList.toggle("collapsed");
+  $("keybarTog").textContent = keybar.classList.contains("collapsed") ? "⌨" : "✕";
+};
+function setKeysEnabled(on){ keybar.querySelectorAll(".keybtn").forEach(b=>b.disabled=!on); }
+
+/* ---------- ввод текста в приложения телефона ---------- */
+$("kbBtn").onclick = () => {
+  $("kbbar").classList.toggle("hidden");
+  if (!$("kbbar").classList.contains("hidden")) $("kbInput").focus();
+};
+function kbSend(){
+  const v = $("kbInput").value;
+  if (!v) return;
+  if (!ws || ws.readyState !== WebSocket.OPEN){ log("Телефон не подключён — текст не ушёл", "w"); return; }
+  send(EV.TEXT, { msg: v });
+  log("→ _text: «" + v.slice(0,80) + (v.length>80?"…":"") + "»", "w");
+  if ($("kbEnter").checked){ setTimeout(()=>sendKey(6), 120); }
+  $("kbInput").value = "";
+}
+$("kbSend").onclick = kbSend;
+$("kbInput").addEventListener("keydown", e => {
+  if (e.key === "Enter" && !e.shiftKey){ e.preventDefault(); kbSend(); }
+});
+
+/* ---------- UI ---------- */
+document.querySelectorAll(".tabs button").forEach(b => {
+  b.onclick = () => {
+    document.querySelectorAll(".tabs button").forEach(x => x.classList.remove("on"));
+    document.querySelectorAll(".pane").forEach(x => x.classList.remove("on"));
+    b.classList.add("on");
+    $("pane-" + b.dataset.tab).classList.add("on");
+  };
+});
+$("connectBtn").onclick = () => { if (ws && !userClosed) disconnect(); else connect(); };
+$("rotBtn").onclick = () => {
+  viewRot = normalizeRot(viewRot + 90);
+  applyRotation();
+  if (dev){ prefs.rot[dev.deviceId] = viewRot; savePrefs(); }
+};
+$("fsBtn").onclick = () => {
+  if (!document.fullscreenElement) stage.requestFullscreen().catch(()=>{});
+  else document.exitFullscreen();
+};
+$("editBtn").onclick = () => setEditing(!editing);
+$("addJoy").onclick = () => { if(!editing) setEditing(true); newZone("joystick"); };
+$("addTap").onclick = () => { if(!editing) setEditing(true); newZone("tap"); };
+$("delZone").onclick = () => { if(selZone){ zones=zones.filter(z=>z.id!==selZone.id); selZone=null; renderZones(); saveCtrl(); } };
+$("zoneShrink").onclick = () => scaleZone(0.25);
+$("zoneGrow").onclick = () => scaleZone(1.25);
+$("sensRange").oninput = (e) => { sens=Number(e.target.value); $("sensVal").textContent=sens.toFixed(2); saveCtrl(); };
+$("editDone").onclick = () => setEditing(false);
+function setEditing(v){
+  editing=v; bindKey=false; $("editHint").style.display="none";
+  $("editbar").style.display=v?"flex":"none";
+  // видимость зон задаёт селектор #ctrl.editing .zone — класс вешаем на #ctrl, не на stage
+  $("ctrl").classList.toggle("editing",v);
+  if(!v) selZone=null;
+  renderZones();
+}
+if (window.pywebview && pywebview.api) {
+  const topBtn = $("topBtn");
+  topBtn.style.display = "";
+  topBtn.onclick = async () => {
+    try { const on = await pywebview.api.toggle_top(); log("поверх всех окон: " + on, on ? "s" : "w"); }
+    catch(e){ log("toggle_top: " + e.message, "e"); }
+  };
+}
+/* FPS/битрейт: смена пресета FPS — официальный _switch_quality;
+   смена потолка битрейта — пере-negotiation SDP (b=AS). */
+let bitrateTimer = null;
+$("fpsSel").onchange = () => {
+  prefs.ui.fps = $("fpsSel").value; savePrefs();
+  if (pc && pc.connectionState === "connected"){
+    const q = qualityFromFps();
+    send(EV.SWITCH_QUALITY, { quality: q });
+    log("→ _switch_quality " + q + " (fps=" + $("fpsSel").value + ")", "w");
+  } else {
+    log("FPS сохранён — применится при подключении", "w");
+  }
+};
+$("bitrateSel").onchange = () => {
+  prefs.ui.bitrate = $("bitrateSel").value; savePrefs();
+  clearTimeout(bitrateTimer);
+  bitrateTimer = setTimeout(() => {
+    if (pc && pc.connectionState === "connected"){
+      applyBitrate().catch(e => log("пере-negotiation: " + e.message, "e"));
+    } else {
+      log("битрейт сохранён — применится при подключении", "w");
+    }
+  }, 400);
+};
+$("deviceSel").onchange = () => {
+  if (ws && !userClosed) disconnect();
+  // dev выставляем сразу при выборе устройства: раньше он был только в connect(),
+  // и зоны редактировались под пустым ключом «ldstream_ctrl_» — профиль терялся
+  const d = devices.find(x => String(x.deviceId) === String($("deviceSel").value));
+  dev = d || null;
+  if (d){ session.uid = d.accUid || session.uid; session.token = d.accToken || session.token; }
+  loadCtrl(); renderZones();
+};
+
+/* ---------- обновления (GitHub: client.html + version.txt) ---------- */
+let UPDATE_BASE = "";
+function verNums(v){ return String(v||"").trim().split(".").map(x => parseInt(x, 10)||0); }
+function verCmp(a, b){
+  const A = verNums(a), B = verNums(b), n = Math.max(A.length, B.length);
+  for (let i=0;i<n;i++){ const x=A[i]||0, y=B[i]||0; if (x!==y) return x<y ? -1 : 1; }
+  return 0;
+}
+async function fetchUpd(path){
+  const ctrl = new AbortController();
+  const t = setTimeout(() => ctrl.abort(), 8000);
+  try {
+    const r = await fetch(UPDATE_BASE + path, { signal: ctrl.signal, cache: "no-store" });
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    return await r.text();
+  } finally { clearTimeout(t); }
+}
+function setUpdBadge(show, txt){
+  const b = $("updBadge");
+  if (!b) return;
+  if (show){ b.textContent = txt || "⬇ Обновление"; b.style.display = ""; b.classList.remove("updating"); }
+  else { b.style.display = "none"; }
+}
+async function checkUpdate(){
+  try {
+    if (!UPDATE_BASE){
+      const j = await fetch("/api/update_url").then(r => r.json());
+      UPDATE_BASE = (j && j.url || "").trim();
+      if (!UPDATE_BASE){ setUpdBadge(false); return; }
+      if (!/\/$/.test(UPDATE_BASE)) UPDATE_BASE += "/";
+    }
+    const remote = (await fetchUpd("version.txt")).trim();
+    if (verCmp(remote, APP_VERSION) > 0){
+      const m = remote.match(/^\d+(\.\d+)*/);
+      setUpdBadge(true, "⬇ Обновление" + (m ? " v" + m[0] : ""));
+    } else {
+      setUpdBadge(false);
+    }
+  } catch(e){
+    setUpdBadge(false);  // нет сети / нет репозитория — молчим
+  }
+}
+async function doUpdate(){
+  const b = $("updBadge");
+  try {
+    const html = await fetchUpd("client.html");
+    if (!html || html.length < 5000 || html.indexOf("<html") < 0){
+      log("Обновление: файл повреждён, ничего не меняю", "e");
+      return;
+    }
+    const remote = (await fetchUpd("version.txt")).trim();
+    if (!window.pywebview || !window.pywebview.api){
+      log("Обновление доступно, применить его можно в окне приложения LDStream (не в браузере)", "w");
+      return;
+    }
+    b.classList.add("updating");
+    b.textContent = "Применяю…";
+    b.disabled = true;
+    const res = await window.pywebview.api.apply_update(html, remote);
+    b.disabled = false;
+    if (res && res.ok){
+      log("Обновление до v" + (res.version || remote) + " применено — перезагружаюсь", "s");
+      setTimeout(() => location.reload(), 400);
+    } else {
+      log("Обновление не удалось: " + ((res && res.msg) || "неизвестная ошибка"), "e");
+      setUpdBadge(true);
+    }
+  } catch(e){
+    b.disabled = false;
+    log("Обновление: " + e.message, "e");
+    setUpdBadge(true);
+  }
+}
+$("updBadge").onclick = doUpdate;
+
+async function boot(){
+  try {
+    setKeysEnabled(false);
+    await loadPrefs();
+    if (prefs.ui.fps) $("fpsSel").value = prefs.ui.fps;
+    if (prefs.ui.bitrate) $("bitrateSel").value = prefs.ui.bitrate;
+    const aj = await fetch("/api/accounts").then(r => r.json());
+    accounts = (aj && aj.accounts) || [];
+    // защита от дублей uid (аккаунт может оказаться и основным, и доп.) — оставляем первый
+    accounts = accounts.filter((a, i, arr) => arr.findIndex(x => x.uid === a.uid) === i);
+    const prim = accounts.find(a => a.primary) || null;
+    session.uid = (prim && prim.uid) || ""; session.token = (prim && prim.token) || "";
+    $("inUid").value = session.uid;
+    $("inToken").value = session.token;
+    $("accHint").textContent = prim && prim.name
+      ? ("Основной аккаунт: " + prim.name)
+      : "Основного аккаунта нет (config.db пуст) — добавь аккаунт ниже или впиши uid/token вручную.";
+    renderAccList();
+    if (!accounts.length){
+      log("Нет аккаунтов. Добавь аккаунт на вкладке «Сессия» (кнопка «Из клиента LDCloud» после входа в него).", "w");
+      document.querySelector('.tabs button[data-tab="session"]').click();
+      return;
+    }
+    await loadDevices();  } catch(e){
+    log("boot: " + e.message, "e");
+  }
+}
+$("inUid").onchange = e => session.uid = e.target.value.trim();
+$("inToken").onchange = e => session.token = e.target.value.trim();
+
+/* ---------- аккаунты ---------- */
+function renderAccList(){
+  const list = $("accList");
+  list.innerHTML = "";
+  if (!accounts.length){
+    list.innerHTML = '<div class="hint">Нет аккаунтов.</div>';
+    return;
+  }
+  for (const a of accounts){
+    const el = document.createElement("div");
+    el.className = "dev";
+    el.innerHTML = `<div class="dot"></div>
+      <div class="meta">
+        <div class="name">${escapeHtml(a.name || a.uid)}${a.primary ? ' <span class="sub">(основной)</span>' : ""}</div>
+        <div class="sub">${escapeHtml(a.uid)}${a.primary ? " · из конфига LDCloud" : ""}</div>
+      </div>`;
+    if (!a.primary){
+      const del = document.createElement("button");
+      del.textContent = "✕";
+      del.title = "Убрать аккаунт";
+      del.onclick = () => { accounts = accounts.filter(x => x !== a); renderAccList(); saveAcc(); };
+      el.appendChild(del);
+    }
+    list.appendChild(el);
+  }
+}
+$("accAdd").onclick = () => {
+  const name = $("accName").value.trim(), uid = $("accUid").value.trim(), token = $("accToken").value.trim();
+  if (!uid || !token){ log("Для аккаунта нужны uid и token", "w"); return; }
+  if (accounts.some(x => x.uid === uid)){ log("Аккаунт с таким uid уже есть", "w"); return; }
+  accounts.push({ name: name || uid, uid, token, primary: false });
+  $("accName").value = ""; $("accUid").value = ""; $("accToken").value = "";
+  renderAccList(); saveAcc();
+};
+$("accAddCur").onclick = async () => {
+  try {
+    const s = await fetch("/api/session").then(r => r.json());
+    if (!s.uid || !s.token){ log("В config.db LDCloud нет сессии — войди в официальный клиент под нужным аккаунтом", "w"); return; }
+    if (accounts.some(x => x.uid === s.uid)){ log("Этот аккаунт уже есть", "w"); return; }
+    accounts.push({ name: s.email || ("Аккаунт " + s.uid), uid: s.uid, token: s.token, primary: false });
+    renderAccList(); saveAcc();
+  } catch(e){ log("accAddCur: " + e.message, "e"); }
+};
+async function saveAcc(){
+  const extras = accounts.filter(a => !a.primary).map(a => ({ name: a.name, uid: a.uid, token: a.token }));
+  try {
+    const j = await apiJson("/api/accounts/save", { accounts: extras });
+    if (j.code === 0){
+      $("accSaveHint").textContent = "Сохранено — список устройств обновлён.";
+      log("Аккаунты сохранены", "s");
+      loadDevices();
+    } else { $("accSaveHint").textContent = "Ошибка: " + (j.msg || j.code); }
+  } catch(e){ $("accSaveHint").textContent = "Ошибка: " + e.message; }
+}
+$("accSave").onclick = saveAcc;
+
+log("LDStream запущен. Транспорт: WebRTC/UDP.", "s");
+boot();
+checkUpdate();
+setInterval(checkUpdate, UPDATE_INTERVAL);
+</script>
+</body>
+</html>
