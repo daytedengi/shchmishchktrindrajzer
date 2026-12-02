@@ -36,6 +36,8 @@
   .tile .toverlay .msg{background:rgba(10,14,20,.85);border:1px solid var(--line);border-radius:12px;padding:12px 16px;text-align:center;color:var(--dim);max-width:90%}
   .tile .toverlay .msg b{color:var(--txt);display:block;margin-bottom:6px;font-size:14px}
   .tbar{position:absolute;top:6px;left:8px;display:flex;gap:6px;align-items:center;background:rgba(14,17,22,.72);border:1px solid var(--line);border-radius:8px;padding:2px 4px;z-index:7;font-size:12px;color:var(--dim);max-width:calc(100% - 20px)}
+  .tile.focused .tbar{max-width:calc(100% - 405px);min-width:110px}  /* не наезжать на ряд клавиш+↻+✕ справа */
+  .tile.focused:has(#keybar.collapsed) .tbar{max-width:calc(100% - 130px)}  /* свёрнутые клавиши освобождают строку */
   .tbar .tname{font-weight:600;color:var(--txt);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:40%;pointer-events:none}
   .tbar .tstate{font-size:10px;padding:1px 6px;pointer-events:none}
   .tbar .tstat{font-size:11px;white-space:nowrap;pointer-events:none}
@@ -67,11 +69,11 @@
   #log .s{color:#7ee2a8}
   #log .w{color:#f5c97b}
   /* --- плавающие панели: монтируются внутрь активной плитки (позиционируются от неё) --- */
-  #keybar{position:absolute;top:46px;right:10px;display:flex;gap:5px;align-items:center;background:rgba(14,17,22,.72);border:1px solid var(--line);border-radius:10px;padding:5px;z-index:9}
+  #keybar{position:absolute;top:6px;right:88px;display:flex;gap:5px;align-items:center;background:rgba(14,17,22,.72);border:1px solid var(--line);border-radius:10px;padding:3px 5px;z-index:9}
   #keybar.collapsed .keybtn{display:none}
-  #keybar .keybtn{width:34px;height:34px;padding:0;font-size:15px;line-height:1;border-radius:8px}
+  #keybar .keybtn{width:32px;height:32px;padding:0;font-size:14px;line-height:1;border-radius:8px}
   #keybar .keybtn:disabled{opacity:.35;cursor:default}
-  #keybar .tog{height:34px;padding:0 8px;font-size:14px;border-radius:8px;color:var(--dim)}
+  #keybar .tog{height:32px;padding:0 8px;font-size:14px;border-radius:8px;color:var(--dim)}
   .kbbar{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);display:flex;gap:8px;align-items:center;background:rgba(14,17,22,.96);border:1px solid var(--line);border-radius:12px;padding:8px 10px;z-index:9;width:min(620px,calc(100% - 40px))}
   .kbbar.hidden{display:none}
   .kbbar input{flex:1;min-width:0;background:#0b0e12;border:1px solid var(--line);border-radius:8px;color:var(--text);padding:8px 10px;font-size:14px;outline:none}
@@ -271,7 +273,7 @@ const EV = {
   TOUCH2:"_touch2", MOVE:"_move", KEY:"_key", TEXT:"_text", PING:"_ping", PONG:"_pong",
   FORCEI:"_forceI", SWITCH_QUALITY:"_switch_quality"
 };
-const APP_VERSION = "1.2";   // версия клиента: повышай при каждом новом релизе обновления
+const APP_VERSION = "1.3";   // версия клиента: повышай при каждом новом релизе обновления
 const UPDATE_INTERVAL = 10 * 60 * 1000;  // как часто проверять обновления (мс)
 const $ = id => document.getElementById(id);
 const grid = $("grid"), logEl = $("log");
@@ -450,6 +452,7 @@ class Stream {
     this.fps = "—"; this.kbps = "—"; this.loss = "0"; this.codec = "";
     this.stateTxt = "ожидание"; this.stateOn = false;
     this.cam = { active:false, id:null, ox:500, oy:500, startX:0, startY:0 };
+    this.cpinch = null;  // Ctrl+колесо: эмуляция двухпальцевого пинча (как в оригинале)
     const self = this;
     this.MT = {
       points: new Map(),
@@ -510,6 +513,7 @@ class Stream {
     t.addEventListener("pointermove", (e) => this.onPointerMove(e));
     t.addEventListener("pointerup", (e) => this.onPointerUp(e));
     t.addEventListener("pointercancel", (e) => this.onPointerCancel(e));
+    t.addEventListener("wheel", (e) => this.onWheel(e), { passive: false });
     t.addEventListener("contextmenu", (e) => e.preventDefault());
     t.addEventListener("click", () => focus(this));
 
@@ -1054,25 +1058,28 @@ class Stream {
     else { const id = this.MT.down(x,y); setTimeout(()=>this.MT.up(id),60); }
   }
 
-  /* ---------- камера и тапы на плитке (ЛКМ drag=вращение, клик=тап) ---------- */
+  /* ---------- камера и тапы на плитке (ЛКМ/ПКМ drag=вращение, ЛКМ клик=тап) ---------- */
   onPointerDown(e){
     if (this.editing) return;
     if (e.target.closest && e.target.closest("button")) return;  // кнопки плитки (⟳ ↻ ✕) — не тач
     if (!this.pc || this.pc.connectionState !== "connected") return;
-    if (e.button !== 0) return;
+    if (e.button !== 0 && e.button !== 2) return;  // ЛКМ и ПКМ = драг камеры (как в игре на компе)
+    if (this.cpinch) this.endPinch();  // клик во время Ctrl-пинча — сначала отпустить «пальцы»
     focus(this);
-    this.cam = { active:false, id:null, ox:500, oy:500, startX:e.clientX, startY:e.clientY, px:e.clientX, py:e.clientY, raf:0 };
+    this.cam = { active:false, id:null, startX:e.clientX, startY:e.clientY, px:e.clientX, py:e.clientY, raf:0 };
     try{ this.tile.setPointerCapture(e.pointerId); }catch(_){}
     e.preventDefault();
   }
-  /* Драг камеры: регрейб на упоре (как 1.0/1.1 — камера без мёртвой зоны)
-     + нормализация _move через rAF.
-     - На упоре (край 3..997) палец переносится в центр: move к краю → up → down(500,500).
-       Иначе палец остаётся прижатым к краю, игра останавливает камеру («мёртвая зона»),
-       пока мышь продолжает ехать.
-     - _move шлём не на каждый mousemove (мышь 125-1000 Гц даёт неравные дельты +
-       джиттер), а раз в кадр через requestAnimationFrame — ровные интервалы,
-       ровная скорость вращения. */
+  /* Драг как в оригинальном клиенте LD: палец опускается В ТОЧКЕ НАЖАТИЯ и едет за
+     мышью 1:1 (то же преобразование videoPoint, что и у тапов). Игра «садит» жест на
+     элемент под пальцем: свайп по списку скроллит список, свайп по миру вращает камеру.
+     Это «имитация сенсора», а не центровой драг: никакого переноса в центр, никакого
+     sens и регрейба — палец физически привязан к точке, куда нажали, и двигается 1:1.
+     На краю экрана палец упирается (videoPoint клампит 0..1000), как на реальном
+     телефоне — у краёв дальше не «докручивает» (та же мёртвая зона, что в оригинале).
+     Слайдер «Камера» на драг больше не влияет (чувствительность = 1:1).
+     _move шлём раз в кадр через requestAnimationFrame (не на каждый mousemove: мышь
+     125-1000 Гц даёт неравные дельты + джиттер) — ровные интервалы. */
   onPointerMove(e){
     if (this.editing) return;
     if (!this.pc || this.pc.connectionState !== "connected") return;
@@ -1081,7 +1088,8 @@ class Stream {
     if (!this.cam.active){
       if (Math.hypot(dx,dy) > 6){
         this.cam.active = true;
-        this.cam.id = this.MT.down(500,500);
+        const p = this.videoPoint(this.cam.startX, this.cam.startY);
+        this.cam.id = this.MT.down(p.x, p.y);
         this.cam.px = e.clientX; this.cam.py = e.clientY;
       }
       else { this.cam.px = e.clientX; this.cam.py = e.clientY; return; }
@@ -1102,21 +1110,8 @@ class Stream {
   }
   camFlush(){
     const c = this.cam;
-    const dx = c.px - c.startX, dy = c.py - c.startY;
-    const th = normalizeRot(this.viewRot)*Math.PI/180, cos = Math.cos(th), sin = Math.sin(th);
-    const nx = c.ox + (dx*cos + dy*sin) * this.sens;
-    const ny = c.oy + (-dx*sin + dy*cos) * this.sens;
-    if (nx < CAM_LIM || nx > CAM_EDGE || ny < CAM_LIM || ny > CAM_EDGE){
-      /* упор: дотягиваем до края, затем регрейб в центр — касание не оставляем
-         прижатым к краю (мёртвая зона), как в 1.0/1.1. */
-      this.MT.move(c.id, Math.max(CAM_LIM, Math.min(CAM_EDGE, nx)), Math.max(CAM_LIM, Math.min(CAM_EDGE, ny)));
-      this.MT.up(c.id);
-      c.id = this.MT.down(500, 500);
-      c.ox = 500; c.oy = 500;
-      c.startX = c.px; c.startY = c.py;
-      return;
-    }
-    this.MT.move(c.id, nx, ny);
+    const p = this.videoPoint(c.px, c.py);  // 1:1: палец едет туда, где стоит мышь
+    this.MT.move(c.id, p.x, p.y);
   }
   onPointerUp(e){
     if (this.editing) return;
@@ -1135,6 +1130,60 @@ class Stream {
       this.MT.up(this.cam.id);
       this.cam.active = false;
     }
+  }
+
+  /* ---------- Ctrl+колесо = зум камеры (двухпальцевый пинч, как в оригинале) ----------
+     Официальный клиент (fi→qa при зажатом Ctrl): колесо эмулирует горизонтальный
+     пинч двумя «пальцами», шаг 15 px по экрану.
+     - Первый тик: если колесо ВНИЗ (deltaY>=0) — оба пальца стартуют в точке мыши
+       (дальше расходятся = приближение); если ВВЕРХ (deltaY<0) — пальцы стартуют у
+       краёв видео (left+10 / right-10 на уровне курсора) и дальше сходятся = отдаление.
+     - Последующие тики: зеркальный сдвиг ±15 px → MOVE двумя точками.
+     - Через 300 мс после последнего тика — отпускание обоих пальцев (TOUCH2 up). */
+  onWheel(e){
+    if (this.editing) return;
+    if (!this.pc || this.pc.connectionState !== "connected") return;
+    if (!e.ctrlKey) return;   /* без Ctrl — обычный скролл страницы/тачпада */
+    e.preventDefault();
+    const STEP = 15;
+    const cp = this.cpinch;
+    if (cp){
+      const dx = e.deltaY < 0 ? STEP : -STEP;
+      cp.x0 += dx; cp.x1 -= dx;
+      this.sendPinch();
+    } else {
+      let p0, p1;
+      if (e.deltaY >= 0){
+        p0 = { x: e.clientX, y: e.clientY };
+        p1 = { x: e.clientX, y: e.clientY };
+      } else {
+        const r = this.video.getBoundingClientRect();
+        p0 = { x: r.left + 10, y: e.clientY };
+        p1 = { x: r.right - 10, y: e.clientY };
+      }
+      const n0 = this.videoPoint(p0.x, p0.y), n1 = this.videoPoint(p1.x, p1.y);
+      const id0 = this.MT.down(n0.x, n0.y);
+      const id1 = this.MT.down(n1.x, n1.y);
+      this.cpinch = { id0, id1, x0: p0.x, y0: p0.y, x1: p1.x, y1: p1.y, timer: 0 };
+      this.sendPinch();
+    }
+    clearTimeout(this.cpinch.timer);
+    const self = this;
+    this.cpinch.timer = setTimeout(() => self.endPinch(), 300);
+  }
+  sendPinch(){
+    const cp = this.cpinch; if (!cp) return;
+    const n0 = this.videoPoint(cp.x0, cp.y0), n1 = this.videoPoint(cp.x1, cp.y1);
+    this.MT.move(cp.id0, n0.x, n0.y);
+    this.MT.move(cp.id1, n1.x, n1.y);
+  }
+  endPinch(){
+    const cp = this.cpinch;
+    if (!cp) return;
+    this.cpinch = null;
+    if (cp.timer) clearTimeout(cp.timer);
+    this.MT.up(cp.id1);
+    this.MT.up(cp.id0);
   }
 
   /* ---------- зоны управления ---------- */
