@@ -36,25 +36,56 @@
   .tile .toverlay .msg{background:rgba(10,14,20,.85);border:1px solid var(--line);border-radius:12px;padding:12px 16px;text-align:center;color:var(--dim);max-width:90%}
   .tile .toverlay .msg b{color:var(--txt);display:block;margin-bottom:6px;font-size:14px}
   .tbar{position:absolute;top:6px;left:8px;display:flex;gap:6px;align-items:center;background:rgba(14,17,22,.72);border:1px solid var(--line);border-radius:8px;padding:2px 4px;z-index:7;font-size:12px;color:var(--dim);max-width:calc(100% - 20px)}
-  .tile.focused .tbar{max-width:calc(100% - 405px);min-width:110px}  /* не наезжать на ряд клавиш+↻+✕ справа */
-  .tile.focused:has(#keybar.collapsed) .tbar{max-width:calc(100% - 130px)}  /* свёрнутые клавиши освобождают строку */
+  .tile.focused .tbar{max-width:calc(100% - 90px);min-width:110px}  /* не наезжать на ряд ↻+✕ справа */
   .tbar .tname{font-weight:600;color:var(--txt);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:40%;pointer-events:none}
   .tbar .tstate{font-size:10px;padding:1px 6px;pointer-events:none}
   .tbar .tstat{font-size:11px;white-space:nowrap;pointer-events:none}
   .tbar button{background:transparent;border:0;padding:2px 5px;font-size:13px;color:var(--dim)}
   .tbar button:hover{color:var(--txt)}
   .tbar .trot{font-size:15px;padding:3px 6px;margin-left:8px}
-  .trecon,.tclose{position:absolute;top:6px;width:32px;height:32px;padding:0;font-size:17px;line-height:1;border-radius:9px;z-index:7}
-  .trecon{right:48px;background:rgba(14,17,22,.72);border:1px solid var(--line);color:var(--dim)}
-  .trecon:hover{color:var(--txt);border-color:var(--acc)}
-  .tclose{right:8px;background:rgba(63,20,20,.82);border:1px solid #7f2a2a;color:#ffb4b4}
-  .tclose:hover{background:#ef4444;border-color:#ef4444;color:#fff}
+  /* --- панель стрима: перетаскивается и прилипает к краям плитки.
+     У левого/правого края — вертикальная, у верхнего/нижнего — горизонтальная.
+     Кнопки по умолчанию спрятаны, при наведении выезжают в той же панели --- */
+  .ttoolsbar{position:absolute;top:6px;right:6px;display:flex;z-index:8;align-items:center;border-radius:10px;background:rgba(14,17,22,.72);border:1px solid var(--line);padding:2px}
+  .ttoolsbar.v{flex-direction:column}
+  .ttoolsbar.h{flex-direction:row}
+  .ttoolsbar .tgrip{flex:0 0 auto;width:26px;height:26px;padding:0;font-size:14px;line-height:1;border-radius:7px;background:transparent;border:0;color:var(--dim);cursor:grab}
+  .ttoolsbar .tgrip:hover{color:var(--txt);border-color:var(--acc)}
+  .ttoolsbar.drag .tgrip{cursor:grabbing}
+  .ttoolsbar .trecon,.ttoolsbar .tclose{width:0;height:0;padding:0;border:0;opacity:0;overflow:hidden;font-size:15px;line-height:1;border-radius:8px;transition:width .15s ease,height .15s ease,margin .15s ease,opacity .1s ease}
+  .ttoolsbar:hover .trecon,.ttoolsbar:hover .tclose,.ttoolsbar.measure .trecon,.ttoolsbar.measure .tclose{height:30px;width:30px;opacity:1;padding:0}
+  .ttoolsbar.v:hover .trecon,.ttoolsbar.v:hover .tclose,.ttoolsbar.v.measure .trecon,.ttoolsbar.v.measure .tclose{margin-top:5px}
+  .ttoolsbar.h:hover .trecon,.ttoolsbar.h:hover .tclose,.ttoolsbar.h.measure .trecon,.ttoolsbar.h.measure .tclose{margin-left:5px}
+  .ttoolsbar.measure .trecon,.ttoolsbar.measure .tclose{opacity:0;transition:none}
+  .ttoolsbar .trecon{background:rgba(14,17,22,.72);border:1px solid var(--line);color:var(--dim)}
+  .ttoolsbar .trecon:hover{color:var(--txt);border-color:var(--acc)}
+  .ttoolsbar .tclose{background:rgba(63,20,20,.82);border:1px solid #7f2a2a;color:#ffb4b4}
+  .ttoolsbar .tclose:hover{background:#ef4444;border-color:#ef4444;color:#fff}
   aside{width:330px;min-width:280px;border-left:1px solid var(--line);background:var(--panel);display:flex;flex-direction:column}
   aside .tabs{display:flex;border-bottom:1px solid var(--line)}
   aside .tabs button{flex:1;border:0;border-radius:0;background:transparent;padding:10px;color:var(--dim)}
   aside .tabs button.on{color:var(--txt);border-bottom:2px solid var(--acc)}
   .pane{flex:1;overflow:auto;padding:10px;display:none}
   .pane.on{display:block}
+  /* --- правая панель: полный / компактный / скрытый режимы --- */
+  aside{transition:min-width .15s ease,width .15s ease}
+  main.side-compact aside{min-width:48px;width:48px}
+  main.side-hidden aside{display:none}
+  #sideCompact{display:none}
+  main.side-compact .tabs{display:none}
+  main.side-compact #sideCompact{display:flex;flex-direction:column;border-right:1px solid var(--line);overflow:hidden}
+  main.side-compact .pane{display:none!important}
+  #sideDevList{flex:1;overflow-y:auto;padding:4px 2px;display:flex;flex-direction:column;gap:2px;min-height:0}
+  .sdev{display:flex;align-items:center;gap:2px;padding:3px 2px;border-radius:6px;cursor:pointer;min-width:0}
+  .sdev:hover{background:rgba(255,255,255,.05)}
+  .sdev .nm{font-size:10px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1;min-width:0;pointer-events:none}
+  .sdev.open .nm{color:var(--txt);font-weight:600}
+  .sdev .plus{flex:0 0 auto;width:15px;height:15px;padding:0;font-size:10px;line-height:1;border-radius:4px;font-weight:700}
+  .sidebtn{flex:0 0 auto;width:30px;padding:0;font-size:13px;border-radius:0;border:0;background:transparent;color:var(--dim)}
+  .sidebtn:hover{color:var(--txt);background:rgba(255,255,255,.04)}
+  #sideTab{display:none;position:absolute;right:0;top:50%;transform:translateY(-50%);width:22px;height:64px;border:1px solid var(--line);border-right:0;border-radius:10px 0 0 10px;background:var(--panel);color:var(--dim);z-index:40;cursor:pointer;font-size:12px;padding:0}
+  #sideTab:hover{color:var(--txt);border-color:var(--acc)}
+  main.side-compact #sideTab, main.side-hidden #sideTab{display:flex;align-items:center;justify-content:center}
   .dev{display:flex;gap:10px;align-items:center;padding:10px;border:1px solid var(--line);border-radius:10px;margin-bottom:8px;cursor:pointer;background:var(--panel2)}
   .dev:hover{border-color:var(--acc)}
   .dev .dot{width:8px;height:8px;border-radius:50%;background:var(--ok);flex:0 0 auto}
@@ -69,11 +100,23 @@
   #log .s{color:#7ee2a8}
   #log .w{color:#f5c97b}
   /* --- плавающие панели: монтируются внутрь активной плитки (позиционируются от неё) --- */
-  #keybar{position:absolute;top:6px;right:88px;display:flex;gap:5px;align-items:center;background:rgba(14,17,22,.72);border:1px solid var(--line);border-radius:10px;padding:3px 5px;z-index:9}
-  #keybar.collapsed .keybtn{display:none}
-  #keybar .keybtn{width:32px;height:32px;padding:0;font-size:14px;line-height:1;border-radius:8px}
+  /* Клавиши телефона: та же перетаскиваемая панель, что и ↻/✕ — ручка ⠿ всегда видна,
+     клавиши задвинуты и выезжают при наведении; у краёв становится вертикальной/горизонтальной. */
+  #keybar{position:absolute;bottom:6px;right:6px;display:flex;z-index:9;align-items:center;border-radius:10px;background:rgba(14,17,22,.72);border:1px solid var(--line);padding:2px}
+  #keybar.v{flex-direction:column}
+  #keybar.h{flex-direction:row}
+  #keybar .tgrip{flex:0 0 auto;width:26px;height:26px;padding:0;font-size:14px;line-height:1;border-radius:7px;background:transparent;border:0;color:var(--dim);cursor:grab}
+  #keybar .tgrip:hover{color:var(--txt);border-color:var(--acc)}
+  #keybar.drag .tgrip{cursor:grabbing}
+  #keybar .keybtn{width:0;height:0;padding:0;border:0;opacity:0;overflow:hidden;font-size:14px;line-height:1;border-radius:8px;transition:width .15s ease,height .15s ease,margin .15s ease,opacity .1s ease}
+  #keybar:hover .keybtn,#keybar.measure .keybtn{height:30px;width:30px;opacity:1;padding:0}
+  #keybar.v:hover .keybtn,#keybar.v.measure .keybtn{margin-top:5px}
+  #keybar.h:hover .keybtn,#keybar.h.measure .keybtn{margin-left:5px}
+  #keybar.measure .keybtn{opacity:0;transition:none}
   #keybar .keybtn:disabled{opacity:.35;cursor:default}
-  #keybar .tog{height:32px;padding:0 8px;font-size:14px;border-radius:8px;color:var(--dim)}
+  /* при замере (снап) отключаем анимации, чтобы offsetWidth не ловил середину свёртывания */
+  #keybar.noanim .keybtn{transition:none}
+  .ttoolsbar.noanim .trecon,.ttoolsbar.noanim .tclose{transition:none}
   .kbbar{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);display:flex;gap:8px;align-items:center;background:rgba(14,17,22,.96);border:1px solid var(--line);border-radius:12px;padding:8px 10px;z-index:9;width:min(620px,calc(100% - 40px))}
   .kbbar.hidden{display:none}
   .kbbar input{flex:1;min-width:0;background:#0b0e12;border:1px solid var(--line);border-radius:8px;color:var(--text);padding:8px 10px;font-size:14px;outline:none}
@@ -208,6 +251,11 @@
       <button data-tab="devices" class="on">Устройства</button>
       <button data-tab="session">Сессия</button>
       <button data-tab="log">Лог</button>
+      <button id="sideToggle" class="sidebtn" title="Свернуть в компактный режим">❯</button>
+      <button id="sideHide" class="sidebtn" title="Скрыть панель">✕</button>
+    </div>
+    <div id="sideCompact">
+      <div id="sideDevList"></div>
     </div>
 
     <div class="pane on" id="pane-devices">
@@ -238,11 +286,13 @@
 
     <div class="pane" id="pane-log"><div id="log"></div></div>
   </aside>
+  <button id="sideTab" title="Показать панель">❮</button>
 </main>
 
 <!-- плавающие панели (монтируются в активную плитку) -->
 <div id="fui">
-  <div id="keybar" title="Клавиши активного телефона">
+  <div id="keybar" class="h" title="Клавиши активного телефона">
+    <button class="tgrip" title="Перетащить панель — у края встанет вертикально или горизонтально">⠿</button>
     <button class="keybtn" data-key="0" title="Домой">⌂</button>
     <button class="keybtn" data-key="2" title="Назад">◀</button>
     <button class="keybtn" data-key="1" title="Меню">☰</button>
@@ -250,7 +300,6 @@
     <button class="keybtn" data-key="6" title="Enter">⏎</button>
     <button class="keybtn" data-key="3" title="Громкость +">🔊+</button>
     <button class="keybtn" data-key="4" title="Громкость −">🔉−</button>
-    <button class="tog" id="keybarTog" title="Свернуть/развернуть панель клавиш">✕</button>
   </div>
   <div id="kbbar" class="hidden">
     <input id="kbInput" placeholder="Тапни поле ввода на активном телефоне, потом напиши текст здесь и нажми «Отправить»" autocomplete="off" spellcheck="false">
@@ -276,7 +325,7 @@ const EV = {
   TOUCH2:"_touch2", MOVE:"_move", KEY:"_key", TEXT:"_text", PING:"_ping", PONG:"_pong",
   FORCEI:"_forceI", SWITCH_QUALITY:"_switch_quality"
 };
-const APP_VERSION = "1.4";   // версия клиента: повышай при каждом новом релизе обновления
+const APP_VERSION = "1.5";   // версия клиента: повышай при каждом новом релизе обновления
 const UPDATE_INTERVAL = 10 * 60 * 1000;  // как часто проверять обновления (мс)
 const $ = id => document.getElementById(id);
 const grid = $("grid"), logEl = $("log");
@@ -370,16 +419,29 @@ function qualityFromFps(){
 }
 
 /* ---------- сетка / фокус / общие панели ---------- */
+/* Плитки 16:9: раскладываются по горизонтали (в ряд) и переносятся на новую строку,
+   чтобы у игры 16:9 не было огромных чёрных полос. 2 стрима = широкая верхняя + широкая
+   нижняя; 3-4 — 2 колонки; 5-6 — 3; больше — 4. */
 function relayout(){
   const n = streams.length;
   if (n === 0){
     grid.style.gridTemplateColumns = "1fr";
     grid.style.gridTemplateRows = "1fr";
+    grid.style.justifyContent = "";
+    grid.style.alignContent = "";
     return;
   }
-  const cols = n === 1 ? 1 : (n <= 4 ? 2 : (n <= 6 ? 3 : 4));
-  grid.style.gridTemplateColumns = `repeat(${cols}, 1fr)`;
-  grid.style.gridTemplateRows = n === 1 ? "1fr" : "none";
+  const cols = n === 1 ? 1 : (n <= 2 ? 1 : (n <= 4 ? 2 : (n <= 6 ? 3 : 4)));
+  const rows = Math.ceil(n / cols);
+  const pad = 12, gap = 6;   // padding сетки 6px с каждой стороны, зазор между плитками 6px
+  const aw = Math.max(50, grid.clientWidth - pad * 2 - gap * (cols - 1));
+  const ah = Math.max(50, grid.clientHeight - pad * 2 - gap * (rows - 1));
+  let w = aw / cols, h = ah / rows;
+  if (w > h * 16 / 9) w = h * 16 / 9; else h = w * 9 / 16;
+  grid.style.gridTemplateColumns = `repeat(${cols}, ${w.toFixed(1)}px)`;
+  grid.style.gridTemplateRows = `repeat(${rows}, ${h.toFixed(1)}px)`;
+  grid.style.justifyContent = "center";
+  grid.style.alignContent = "center";
   streams.forEach(s => s.applyRotation());
 }
 window.addEventListener("resize", relayout);
@@ -518,8 +580,11 @@ class Stream {
         <span class="tstat"></span>
         <button class="trot" title="Повернуть экран на 90°">⟳</button>
       </div>
-      <button class="trecon" title="Быстрый переподключить стрим (если управление зависло)">↻</button>
-      <button class="tclose" title="Закрыть стрим">✕</button>`;
+      <div class="ttoolsbar v">
+        <button class="tgrip" title="Перетащить панель — у края встанет вертикально или горизонтально">⠿</button>
+        <button class="trecon" title="Быстрый переподключить стрим (если управление зависло)">↻</button>
+        <button class="tclose" title="Закрыть стрим">✕</button>
+      </div>`;
     this.tile = t;
     this.video = t.querySelector("video");
     this.video.muted = !soundEnabled();
@@ -532,9 +597,10 @@ class Stream {
     this.video.addEventListener("loadeddata", () => { this.applyRotation(); this.layoutZones(); });
     this.video.addEventListener("resize", () => { this.applyRotation(); this.layoutZones(); });
 
-    t.querySelector(".tclose").onclick = (e) => { e.stopPropagation(); this.close(); };
     t.querySelector(".trot").onclick = (e) => { e.stopPropagation(); this.rotate(); };
-    t.querySelector(".trecon").onclick = (e) => { e.stopPropagation(); this.reconnectNow(); };
+    t.querySelector(".ttoolsbar .trecon").onclick = (e) => { e.stopPropagation(); this.reconnectNow(); };
+    t.querySelector(".ttoolsbar .tclose").onclick = (e) => { e.stopPropagation(); this.close(); };
+    this._initToolsBar(t);
     t.addEventListener("pointerdown", (e) => this.onPointerDown(e));
     t.addEventListener("pointermove", (e) => this.onPointerMove(e));
     t.addEventListener("pointerup", (e) => this.onPointerUp(e));
@@ -549,6 +615,51 @@ class Stream {
     this.setOverlay("Открываю стрим…", "ws://" + d.publicIp + ":" + d.accessPort + "/ws");
     this.connect();
   }
+
+  /* --- перетаскиваемая панель стрима: таскается за ручку, при отпускании прилипает
+     к ближайшему краю плитки. Левый/правый край → вертикально, верхний/нижний → горизонтально.
+     Кнопки спрятаны, выезжают при наведении (правила ориентации те же). --- */
+  _initToolsBar(t){
+    const bar = t.querySelector(".ttoolsbar");
+    if (!bar) return;
+    let dragging = false, sx = 0, sy = 0, bx = 0, by = 0;
+    const pos = () => {
+      const r = bar.getBoundingClientRect(), tr = t.getBoundingClientRect();
+      return { x: r.left - tr.left, y: r.top - tr.top };
+    };
+    const setPos = (x, y) => {
+      const w = bar.offsetWidth, h = bar.offsetHeight;
+      const tw = t.clientWidth, th = t.clientHeight;
+      x = Math.max(0, Math.min(tw - w, x));
+      y = Math.max(0, Math.min(th - h, y));
+      bar.style.right = "auto";  // иначе abs-элемент растягивается между left и right
+      bar.style.left = x + "px";
+      bar.style.top = y + "px";
+    };
+    bar.addEventListener("pointerdown", (e) => {
+      if (e.target.closest(".trecon,.tclose")) return;
+      e.stopPropagation(); e.preventDefault();
+      const p = pos();
+      bx = p.x; by = p.y; sx = e.clientX; sy = e.clientY;
+      dragging = true;
+      try{ bar.setPointerCapture(e.pointerId); }catch(_){}
+      bar.classList.add("drag");
+    });
+    bar.addEventListener("pointermove", (e) => {
+      if (!dragging) return;
+      e.stopPropagation(); e.preventDefault();
+      setPos(bx + (e.clientX - sx), by + (e.clientY - sy));
+    });
+    const end = (e) => {
+      if (!dragging) return;
+      dragging = false;
+      bar.classList.remove("drag");
+      this._snapToolsBar(t, bar, setPos);
+    };
+    bar.addEventListener("pointerup", end);
+    bar.addEventListener("pointercancel", end);
+  }
+  _snapToolsBar(t, bar, setPos){ snapBarToEdge(t, bar, setPos); }
 
   /* --- мелкие утилиты состояния --- */
   setState(txt, on){
@@ -1084,17 +1195,30 @@ class Stream {
     else { const id = this.MT.down(x,y); setTimeout(()=>this.MT.up(id),60); }
   }
 
-  /* ---------- камера и тапы на плитке (ЛКМ/ПКМ drag=вращение, ЛКМ клик=тап) ---------- */
+  /* ---------- камера, тапы и УДЕРЖАНИЕ на плитке ----------
+     ЛКМ: «палец» опускается СРАЗУ в точке нажатия и держится, пока зажата мышь —
+     зажать и держать (удержание в играх/долгий тап) работает без всякого движения.
+     С движением это тот же драг 1:1, что и раньше (палец едет за мышью).
+     ПКМ: только драг камеры, палец опускается при старте драга (как в игре на компе).
+     Быстрый клик без движения доотпускается через 60 мс, чтобы телефон засчитал тап
+     (раньше это делал tapAt). */
   onPointerDown(e){
     if (this.editing) return;
     if (e.target.closest && e.target.closest("button")) return;  // кнопки плитки (⟳ ↻ ✕) — не тач
     if (!this.pc || this.pc.connectionState !== "connected") return;
     if (e.button !== 0 && e.button !== 2) return;  // ЛКМ и ПКМ = драг камеры (как в игре на компе)
     if (this.cpinch) this.endPinch();  // клик во время Ctrl-пинча — сначала отпустить «пальцы»
+    if (this.cam && this.cam.upTimer){ clearTimeout(this.cam.upTimer); }  // отменить старый таймер доотпуска
     focus(this);
-    this.cam = { active:false, id:null, startX:e.clientX, startY:e.clientY, px:e.clientX, py:e.clientY, raf:0 };
+    this.cam = { active:false, id:null, downSent:false, pressT:0, upTimer:0, startX:e.clientX, startY:e.clientY, px:e.clientX, py:e.clientY, raf:0 };
     try{ this.tile.setPointerCapture(e.pointerId); }catch(_){}
     e.preventDefault();
+    if (e.button === 0){
+      const p = this.videoPoint(e.clientX, e.clientY);
+      this.cam.id = this.MT.down(p.x, p.y);
+      this.cam.downSent = true;
+      this.cam.pressT = Date.now();
+    }
   }
   /* Драг как в оригинальном клиенте LD: палец опускается В ТОЧКЕ НАЖАТИЯ и едет за
      мышью 1:1 (то же преобразование videoPoint, что и у тапов). Игра «садит» жест на
@@ -1114,8 +1238,11 @@ class Stream {
     if (!this.cam.active){
       if (Math.hypot(dx,dy) > 6){
         this.cam.active = true;
-        const p = this.videoPoint(this.cam.startX, this.cam.startY);
-        this.cam.id = this.MT.down(p.x, p.y);
+        if (!this.cam.downSent){  // ПКМ: палец опускается при старте драга (ЛКМ уже опущен в pointerdown)
+          const p = this.videoPoint(this.cam.startX, this.cam.startY);
+          this.cam.id = this.MT.down(p.x, p.y);
+          this.cam.downSent = true;
+        }
         this.cam.px = e.clientX; this.cam.py = e.clientY;
       }
       else { this.cam.px = e.clientX; this.cam.py = e.clientY; return; }
@@ -1141,21 +1268,35 @@ class Stream {
   }
   onPointerUp(e){
     if (this.editing) return;
+    const upNow = () => {
+      if (this.cam.downSent){ this.cam.downSent = false; this.MT.up(this.cam.id); }
+    };
     if (this.cam.active){
       if (this.cam.raf){ cancelAnimationFrame(this.cam.raf); this.cam.raf = 0; }
       this.camFlush();
-      this.MT.up(this.cam.id);
       this.cam.active = false;
+      upNow();
+      return;
     }
-    else if (e.button === 0){ const p = this.videoPoint(e.clientX, e.clientY); this.tapAt(p.x, p.y); }
+    if (!this.cam.downSent) return;
+    /* Удержание: отпускаем сразу. Быстрый клик (< 60 мс): держим палец минимум 60 мс,
+       иначе телефон может не засчитать тап. */
+    const held = Date.now() - this.cam.pressT;
+    if (held >= 60){ upNow(); return; }
+    const dt = 60 - held;
+    this.cam.upTimer = setTimeout(() => {
+      this.cam.upTimer = 0;
+      upNow();
+    }, dt);
   }
   onPointerCancel(e){
     if (this.editing) return;
+    if (this.cam.upTimer){ clearTimeout(this.cam.upTimer); this.cam.upTimer = 0; }
     if (this.cam.active){
       if (this.cam.raf){ cancelAnimationFrame(this.cam.raf); this.cam.raf = 0; }
-      this.MT.up(this.cam.id);
       this.cam.active = false;
     }
+    if (this.cam.downSent){ this.cam.downSent = false; this.MT.up(this.cam.id); }
   }
 
   /* ---------- Ctrl+колесо = зум камеры (двухпальцевый пинч, как в оригинале) ----------
@@ -1361,18 +1502,91 @@ document.addEventListener("pointerup", (e) => {
   if (focusedZoneDrag && e.pointerId === focusedZoneDrag.pid) focusedZoneDrag = null;
 });
 
+/* Общее прилипание плавающей панели к краю плитки (используется и для ↻/✕, и для клавиш):
+   ближе SNAP к левому/правому краю → вертикально (.v), к верхнему/нижнему → горизонтально (.h),
+   далеко от краёв — остаётся где бросили. Размер замеряется с развёрнутыми кнопками (.measure),
+   чтобы после прилипания кнопки не обрезались краем плитки. */
+function snapBarToEdge(tile, bar, setPos){
+  const SNAP = 14, INSET = 6;
+  bar.classList.add("noanim");  // без transition: замеры не ловят середину анимации свёртывания
+  bar.style.right = "auto";  // не давать abs-элементу растягиваться между left и right
+  bar.style.bottom = "auto"; // то же по вертикали (у #keybar в CSS задан bottom:6px)
+  const r = bar.getBoundingClientRect(), tr = tile.getBoundingClientRect();
+  let x = r.left - tr.left, y = r.top - tr.top;
+  const w = bar.offsetWidth, h = bar.offsetHeight;
+  const tw = tile.clientWidth, th = tile.clientHeight;
+  const d = {
+    left: x, right: tw - (x + w), top: y, bottom: th - (y + h)
+  };
+  let best = "right", bestV = d.right;
+  for (const k in d){ if (d[k] < bestV){ best = k; bestV = d[k]; } }
+  if (bestV > SNAP){ setPos(x, y); bar.classList.remove("noanim"); return; }  // далеко от краёв
+  bar.classList.toggle("v", best === "left" || best === "right");
+  bar.classList.toggle("h", best === "top" || best === "bottom");
+  // пересчитать с новой ориентацией и прижать к краю, не вылезая за плитку
+  bar.classList.add("measure");
+  const ebw = bar.offsetWidth, ebh = bar.offsetHeight;
+  bar.classList.remove("measure");
+  if (best === "left")  setPos(INSET, Math.max(INSET, Math.min(th - ebh - INSET, y)));
+  else if (best === "right") setPos(tw - ebw - INSET, Math.max(INSET, Math.min(th - ebh - INSET, y)));
+  else if (best === "top")   setPos(Math.max(INSET, Math.min(tw - ebw - INSET, x)), INSET);
+  else if (best === "bottom") setPos(Math.max(INSET, Math.min(tw - ebw - INSET, x)), th - ebh - INSET);
+  bar.classList.remove("noanim");
+}
+
 /* ---------- клавиши телефона: панель поверх активного стрима ---------- */
 $("keybar").querySelectorAll(".keybtn").forEach(b => {
   b.onclick = () => { const s = focused; if (s) s.sendKey(Number(b.dataset.key)); };
 });
+/* Клавиши не пропускают тач на телефон и дают нажать себя */
 $("keybar").addEventListener("pointerdown", e => e.stopPropagation());
 $("keybar").addEventListener("pointermove", e => e.stopPropagation());
 $("keybar").addEventListener("pointerup", e => e.stopPropagation());
-$("keybarTog").onclick = (e) => {
-  e.stopPropagation();
-  $("keybar").classList.toggle("collapsed");
-  $("keybarTog").textContent = $("keybar").classList.contains("collapsed") ? "⌨" : "✕";
-};
+/* Перетаскивание клавиш — как у панели ↻/✕: за ручку ⠿, при отпускании прилипает к краю
+   (левый/правый → вертикально, верх/низ → горизонтально). */
+(function initKeybarDrag(){
+  const bar = $("keybar"); if (!bar) return;
+  let dragging = false, sx = 0, sy = 0, bx = 0, by = 0;
+  const tile = () => { const p = bar.parentElement; return (p && p.classList.contains("tile")) ? p : null; };
+  const pos = () => {
+    const t = tile(); if (!t) return { x: 0, y: 0 };
+    const r = bar.getBoundingClientRect(), tr = t.getBoundingClientRect();
+    return { x: r.left - tr.left, y: r.top - tr.top };
+  };
+  const setPos = (x, y) => {
+    const t = tile(); if (!t) return;
+    const w = bar.offsetWidth, h = bar.offsetHeight;
+    x = Math.max(0, Math.min(t.clientWidth - w, x));
+    y = Math.max(0, Math.min(t.clientHeight - h, y));
+    bar.style.right = "auto";  // иначе abs-элемент растягивается между left и right
+    bar.style.bottom = "auto"; // то же по вертикали (в CSS задан bottom:6px)
+    bar.style.left = x + "px";
+    bar.style.top = y + "px";
+  };
+  bar.addEventListener("pointerdown", (e) => {
+    if (e.target.closest(".keybtn")) return;
+    const t = tile(); if (!t) return;
+    e.stopPropagation(); e.preventDefault();
+    const p = pos();
+    bx = p.x; by = p.y; sx = e.clientX; sy = e.clientY;
+    dragging = true;
+    try{ bar.setPointerCapture(e.pointerId); }catch(_){}
+    bar.classList.add("drag");
+  });
+  bar.addEventListener("pointermove", (e) => {
+    if (!dragging) return;
+    e.stopPropagation(); e.preventDefault();
+    setPos(bx + (e.clientX - sx), by + (e.clientY - sy));
+  });
+  const end = (e) => {
+    if (!dragging) return;
+    dragging = false;
+    bar.classList.remove("drag");
+    const t = tile(); if (t) snapBarToEdge(t, bar, setPos);
+  };
+  bar.addEventListener("pointerup", end);
+  bar.addEventListener("pointercancel", end);
+})();
 
 /* ---------- ввод текста в приложения активного телефона ---------- */
 $("kbBtn").onclick = () => {
@@ -1448,6 +1662,7 @@ async function loadDevices(){
     }
     if (errs.length) log("Частично: " + errs.join("; "), "w");
     log(`Устройств: ${devices.length} (аккаунтов: ${ok}/${accounts.length})`, "s");
+    renderSideDevices();
   } catch(e){
     log("Ошибка списка устройств: " + e.message, "e");
   }
@@ -1462,6 +1677,33 @@ document.querySelectorAll(".tabs button").forEach(b => {
     $("pane-" + b.dataset.tab).classList.add("on");
   };
 });
+/* ---- правая панель: полный / компактный / скрытый ---- */
+function renderSideDevices(){
+  const list = $("sideDevList");
+  if (!list) return;
+  list.innerHTML = "";
+  for (const d of devices){
+    const nm = d.note || d.alias || String(d.deviceId);
+    const el = document.createElement("div");
+    el.className = "sdev" + (tileFor(d) ? " open" : "");
+    el.innerHTML = `<span class="nm" title="${escapeHtml(nm)}">${escapeHtml(nm)}</span><button class="plus" title="Добавить стрим">+</button>`;
+    el.querySelector(".plus").onclick = (ev) => { ev.stopPropagation(); addDevice(d); };
+    el.onclick = () => openDevice(d);
+    list.appendChild(el);
+  }
+}
+function setSide(mode, save){
+  prefs.ui.side = mode;
+  const m = document.querySelector("main");
+  m.classList.toggle("side-compact", mode === "compact");
+  m.classList.toggle("side-hidden", mode === "hidden");
+  if (save !== false) savePrefs();
+  relayout();
+  renderSideDevices();
+}
+$("sideToggle").onclick = () => setSide("compact");
+$("sideHide").onclick = () => setSide("hidden");
+$("sideTab").onclick = () => setSide("full");
 function selectedDevice(){
   const id = $("deviceSel").value;
   if (!id) return null;
@@ -1707,6 +1949,7 @@ async function boot(){
     if (prefs.ui.bitrate) $("bitrateSel").value = prefs.ui.bitrate;
     if (prefs.ui._autoTcp) $("prefTcp").checked = true;
     $("prefSnd").checked = prefs.ui.sound !== false;   // звук по умолчанию включён
+    setSide(prefs.ui.side === "compact" || prefs.ui.side === "hidden" ? prefs.ui.side : "full", false);
     const aj = await fetch("/api/accounts").then(r => r.json());
     accounts = (aj && aj.accounts) || [];
     // защита от дублей uid (аккаунт может оказаться и основным, и доп.) — оставляем первый
