@@ -157,6 +157,9 @@
   <label class="badge" id="tcpBadge" title="Принудительно TCP (если UDP режется)">
     <input type="checkbox" id="prefTcp" style="vertical-align:-1px"> TCP
   </label>
+  <label class="badge" title="Звук стримов (настройка уровня клиента, как в оригинальном LDCloud). Выключи — все стримы будут без звука.">
+    <input type="checkbox" id="prefSnd" checked style="vertical-align:-1px"> Звук
+  </label>
   <button id="openBtn" class="primary" title="Открыть выбранное устройство (можно несколько стримов одновременно)">▶ Открыть</button>
   <button id="rotBtn" title="Повернуть экран активного стрима на 90°">⟳</button>
   <button id="editBtn" title="Редактор управления активного стрима (зоны)">🎮</button>
@@ -273,7 +276,7 @@ const EV = {
   TOUCH2:"_touch2", MOVE:"_move", KEY:"_key", TEXT:"_text", PING:"_ping", PONG:"_pong",
   FORCEI:"_forceI", SWITCH_QUALITY:"_switch_quality"
 };
-const APP_VERSION = "1.3";   // версия клиента: повышай при каждом новом релизе обновления
+const APP_VERSION = "1.4";   // версия клиента: повышай при каждом новом релизе обновления
 const UPDATE_INTERVAL = 10 * 60 * 1000;  // как часто проверять обновления (мс)
 const $ = id => document.getElementById(id);
 const grid = $("grid"), logEl = $("log");
@@ -334,6 +337,28 @@ function savePrefs(){
   clearTimeout(prefsTimer);
   prefsTimer = setTimeout(() => { apiJson("/api/prefs", prefs).catch(()=>{}); }, 300);
 }
+
+/* ---------- звук стримов (настройка уровня клиента) ---------- */
+function soundEnabled(){ return prefs.ui.sound !== false; }   // по умолчанию звук включён (как в оригинале)
+function applySound(){
+  const snd = soundEnabled();
+  const cb = $("prefSnd");
+  if (cb) cb.checked = snd;
+  for (const s of streams){
+    const v = s.video;
+    if (!v) continue;
+    v.muted = !snd;
+    /* снятие mute после выключения галки — пользователь только что кликнул,
+       поэтому автоплей-политика браузера не заблокирует звук */
+    if (snd && v.paused) v.play().catch(() => {});
+  }
+  log("звук стримов: " + (snd ? "включён" : "выключен"), snd ? "s" : "w");
+}
+$("prefSnd").addEventListener("change", () => {
+  prefs.ui.sound = $("prefSnd").checked ? true : false;
+  savePrefs();
+  applySound();
+});
 
 /* FPS-пресет → официальный quality 0..3 (сервер сам меняет битрейт/FPS кодека) */
 function qualityFromFps(){
@@ -484,7 +509,7 @@ class Stream {
     t.className = "tile";
     t.dataset.dev = String(d.deviceId);
     t.innerHTML = `
-      <video autoplay playsinline muted></video>
+      <video autoplay playsinline></video>
       <div class="tzone"></div>
       <div class="toverlay"><div class="msg"><b>Открываю стрим…</b></div></div>
       <div class="tbar">
@@ -497,6 +522,7 @@ class Stream {
       <button class="tclose" title="Закрыть стрим">✕</button>`;
     this.tile = t;
     this.video = t.querySelector("video");
+    this.video.muted = !soundEnabled();
     this.zoneEl = t.querySelector(".tzone");
     this.tOverlay = t.querySelector(".toverlay");
     this.tState = t.querySelector(".tstate");
@@ -1656,9 +1682,12 @@ $("accAddCur").onclick = async () => {
   } catch(e){ log("accAddCur: " + e.message, "e"); }
 };
 async function saveAcc(){
-  const extras = accounts.filter(a => !a.primary).map(a => ({ name: a.name, uid: a.uid, token: a.token }));
+  // шлём ВСЕ аккаунты (и основной тоже): сервер сам убирает дубли по uid. Раньше
+  // фильтр «только не-primary» терял добавленные аккаунты — основной не сохранялся
+  // вовсе, и после смены логина в официальном клиенте пропадал.
+  const all = accounts.map(a => ({ name: a.name, uid: a.uid, token: a.token }));
   try {
-    const j = await apiJson("/api/accounts/save", { accounts: extras });
+    const j = await apiJson("/api/accounts/save", { accounts: all });
     if (j.code === 0){
       $("accSaveHint").textContent = "Сохранено — список устройств обновлён.";
       log("Аккаунты сохранены", "s");
@@ -1677,6 +1706,7 @@ async function boot(){
     if (prefs.ui.fps) $("fpsSel").value = prefs.ui.fps;
     if (prefs.ui.bitrate) $("bitrateSel").value = prefs.ui.bitrate;
     if (prefs.ui._autoTcp) $("prefTcp").checked = true;
+    $("prefSnd").checked = prefs.ui.sound !== false;   // звук по умолчанию включён
     const aj = await fetch("/api/accounts").then(r => r.json());
     accounts = (aj && aj.accounts) || [];
     // защита от дублей uid (аккаунт может оказаться и основным, и доп.) — оставляем первый
