@@ -25,6 +25,8 @@
   .spacer{flex:1}
   #stats{display:flex;gap:14px;font-variant-numeric:tabular-nums;color:var(--dim);font-size:12px}
   #stats b{color:var(--txt)}
+  #sName{max-width:150px;display:inline-block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:bottom}
+  #stats{transition:opacity .15s ease}
   main{flex:1;display:flex;min-height:0}
   /* --- сетка стримов --- */
   #grid{flex:1;display:grid;gap:6px;padding:6px;background:#000;min-height:0;min-width:0;position:relative;overflow:hidden}
@@ -35,16 +37,22 @@
   .tile .toverlay{position:absolute;inset:0;display:none;align-items:center;justify-content:center;pointer-events:none;z-index:4}
   .tile .toverlay .msg{background:rgba(10,14,20,.85);border:1px solid var(--line);border-radius:12px;padding:12px 16px;text-align:center;color:var(--dim);max-width:90%}
   .tile .toverlay .msg b{color:var(--txt);display:block;margin-bottom:6px;font-size:14px}
-  .tbar{position:absolute;top:6px;left:8px;display:flex;gap:6px;align-items:center;background:rgba(14,17,22,.72);border:1px solid var(--line);border-radius:8px;padding:2px 4px;z-index:7;font-size:12px;color:var(--dim);max-width:calc(100% - 20px)}
-  .tile.focused .tbar{max-width:calc(100% - 90px);min-width:110px}  /* не наезжать на ряд ↻+✕ справа */
-  .tbar .tname{font-weight:600;color:var(--txt);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:40%;pointer-events:none}
-  .tbar .tstate{font-size:10px;padding:1px 6px;pointer-events:none}
-  .tbar .tstat{font-size:11px;white-space:nowrap;pointer-events:none}
-  .tbar .kbflag{display:none;font-size:11px;font-weight:600;color:#4ea1ff;white-space:nowrap;pointer-events:none}
-  .tile.inputmode .tbar .kbflag{display:inline}
-  .tbar button{background:transparent;border:0;padding:2px 5px;font-size:13px;color:var(--dim)}
-  .tbar button:hover{color:var(--txt)}
-  .tbar .trot{font-size:15px;padding:3px 6px;margin-left:8px}
+  /* --- строка статуса стрима (имя, connected, FPS, битрейт, пинг): выезжает при наведении,
+     перетаскивается за ⠿; у правого края раскрывается влево, чтобы не уезжать за плитку --- */
+  .tinfo{position:absolute;top:6px;left:8px;display:flex;gap:6px;align-items:center;background:rgba(14,17,22,.72);border:1px solid var(--line);border-radius:8px;padding:2px;z-index:7;font-size:12px;color:var(--dim);max-width:calc(100% - 20px)}
+  .tinfo.right{flex-direction:row-reverse}
+  .tinfo .tgrip{flex:0 0 auto;width:26px;height:26px;padding:0;font-size:14px;line-height:1;border-radius:7px;background:transparent;border:0;color:var(--dim);cursor:grab}
+  .tinfo .tgrip:hover{color:var(--txt);border-color:var(--acc)}
+  .tinfo.drag .tgrip{cursor:grabbing}
+  .tinfo .tname,.tinfo .tstate,.tinfo .tstat{max-width:0;max-height:0;opacity:0;overflow:hidden;white-space:nowrap;pointer-events:none;transition:max-width .18s ease,max-height .18s ease,opacity .12s ease}
+  .tinfo .tname{font-weight:600;color:var(--txt);text-overflow:ellipsis}
+  .tinfo .tstate{font-size:10px;padding:0}   /* в свёрнутом виде без отступов, чтобы не торчал бейдж */
+  .tinfo .tstat{font-size:11px}
+  .tinfo:hover .tname,.tinfo:hover .tstate,.tinfo:hover .tstat,.tinfo.measure .tname,.tinfo.measure .tstate,.tinfo.measure .tstat{max-width:420px;max-height:30px;opacity:1}
+  .tinfo:hover .tname{max-width:180px}
+  .tinfo:hover .tstate,.tinfo.measure .tstate{padding:2px 7px}
+  .tinfo.measure .tname,.tinfo.measure .tstate,.tinfo.measure .tstat{opacity:0;transition:none}
+  .tinfo.noanim .tname,.tinfo.noanim .tstate,.tinfo.noanim .tstat{transition:none}
   /* --- панель стрима: перетаскивается и прилипает к краям плитки.
      У левого/правого края — вертикальная, у верхнего/нижнего — горизонтальная.
      Кнопки по умолчанию спрятаны, при наведении выезжают в той же панели --- */
@@ -54,13 +62,14 @@
   .ttoolsbar .tgrip{flex:0 0 auto;width:26px;height:26px;padding:0;font-size:14px;line-height:1;border-radius:7px;background:transparent;border:0;color:var(--dim);cursor:grab}
   .ttoolsbar .tgrip:hover{color:var(--txt);border-color:var(--acc)}
   .ttoolsbar.drag .tgrip{cursor:grabbing}
-  .ttoolsbar .trecon,.ttoolsbar .tclose{width:0;height:0;padding:0;border:0;opacity:0;overflow:hidden;font-size:15px;line-height:1;border-radius:8px;transition:width .15s ease,height .15s ease,margin .15s ease,opacity .1s ease}
-  .ttoolsbar:hover .trecon,.ttoolsbar:hover .tclose,.ttoolsbar.measure .trecon,.ttoolsbar.measure .tclose{height:30px;width:30px;opacity:1;padding:0}
-  .ttoolsbar.v:hover .trecon,.ttoolsbar.v:hover .tclose,.ttoolsbar.v.measure .trecon,.ttoolsbar.v.measure .tclose{margin-top:5px}
-  .ttoolsbar.h:hover .trecon,.ttoolsbar.h:hover .tclose,.ttoolsbar.h.measure .trecon,.ttoolsbar.h.measure .tclose{margin-left:5px}
-  .ttoolsbar.measure .trecon,.ttoolsbar.measure .tclose{opacity:0;transition:none}
-  .ttoolsbar .trecon{background:rgba(14,17,22,.72);border:1px solid var(--line);color:var(--dim)}
-  .ttoolsbar .trecon:hover{color:var(--txt);border-color:var(--acc)}
+  .ttoolsbar :is(.trecon,.tclose,.tinput,.trot){width:0;height:0;padding:0;border:0;opacity:0;overflow:hidden;font-size:15px;line-height:1;border-radius:8px;transition:width .15s ease,height .15s ease,margin .15s ease,opacity .1s ease}
+  .ttoolsbar:hover :is(.trecon,.tclose,.tinput,.trot),.ttoolsbar.measure :is(.trecon,.tclose,.tinput,.trot){height:30px;width:30px;opacity:1;padding:0}
+  .ttoolsbar.v:hover :is(.trecon,.tclose,.tinput,.trot),.ttoolsbar.v.measure :is(.trecon,.tclose,.tinput,.trot){margin-top:5px}
+  .ttoolsbar.h:hover :is(.trecon,.tclose,.tinput,.trot),.ttoolsbar.h.measure :is(.trecon,.tclose,.tinput,.trot){margin-left:5px}
+  .ttoolsbar.measure :is(.trecon,.tclose,.tinput,.trot){opacity:0;transition:none}
+  .ttoolsbar .trecon,.ttoolsbar .tinput,.ttoolsbar .trot{background:rgba(14,17,22,.72);border:1px solid var(--line);color:var(--dim)}
+  .ttoolsbar .trecon:hover,.ttoolsbar .tinput:hover,.ttoolsbar .trot:hover{color:var(--txt);border-color:var(--acc)}
+  .ttoolsbar .tinput.on{color:#4ea1ff}
   .ttoolsbar .tclose{background:rgba(63,20,20,.82);border:1px solid #7f2a2a;color:#ffb4b4}
   .ttoolsbar .tclose:hover{background:#ef4444;border-color:#ef4444;color:#fff}
   aside{width:330px;min-width:280px;border-left:1px solid var(--line);background:var(--panel);display:flex;flex-direction:column}
@@ -132,9 +141,8 @@
   .kbbar .kbhint{flex:1;min-width:0;color:var(--dim);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   #toast{position:fixed;left:50%;bottom:60px;transform:translateX(-50%);background:rgba(14,17,22,.97);border:1px solid #4ea1ff;color:#dfe9f5;border-radius:10px;padding:9px 15px;font-size:13px;z-index:9999;pointer-events:none;opacity:0;transition:opacity .15s;max-width:80vw}
   #toast.on{opacity:1}
-  /* режим ввода: подсветка плитки + активная кнопка ⌨ */
+  /* режим ввода: подсветка плитки */
   .tile.inputmode{box-shadow:inset 0 0 0 1px #4ea1ff}
-  .tbar .tinput.on{color:#4ea1ff}
   .hint{color:var(--dim);font-size:12px;padding:4px 2px 10px}
   .row{display:flex;gap:8px;align-items:center;margin-bottom:8px}
   .row label{color:var(--dim);font-size:12px;min-width:74px}
@@ -193,7 +201,10 @@
   .tzone .zone .stick{position:absolute;width:34%;height:34%;border-radius:50%;background:rgba(255,255,255,.85);left:50%;top:50%;transform:translate(-50%,-50%)}
 
   /* --- панель редактора --- */
-  #editbar{position:absolute;top:10px;left:50%;transform:translateX(-50%);display:none;gap:8px;align-items:center;background:rgba(14,17,22,.95);border:1px solid var(--line);border-radius:12px;padding:8px 12px;z-index:10;flex-wrap:wrap;justify-content:center}
+  /* Ширина по центру, но не уже/шире плитки: left:0+right:0+width:max-content центрирует панель
+     и даёт ей всю ширину плитки (раньше left:50% оставлял лишь половину → ряды уходили вниз и
+     плитка с overflow:hidden обрезала «Готово»). max-height+overflow:auto — на крошечных плитках. */
+  #editbar{position:absolute;top:8px;left:0;right:0;margin:0 auto;width:max-content;max-width:calc(100% - 16px);max-height:calc(100% - 16px);overflow:auto;display:none;gap:8px;align-items:center;background:rgba(14,17,22,.95);border:1px solid var(--line);border-radius:12px;padding:8px 12px;z-index:10;flex-wrap:wrap;justify-content:center}
   #editbar button{font-size:12px;padding:6px 10px}
   #editbar button.on{color:#4ea1ff;border-color:#4ea1ff}
   #editHint{position:absolute;bottom:14px;left:50%;transform:translateX(-50%);background:rgba(14,17,22,.92);color:var(--dim);border:1px solid var(--line);border-radius:10px;padding:7px 14px;font-size:13px;z-index:10;display:none;white-space:nowrap}
@@ -267,7 +278,13 @@
   <button id="topBtn" title="Поверх всех окон (только в приложении)" style="display:none">📌</button>
   <button id="fsBtn">⛶</button>
   <div class="spacer"></div>
+  <select id="infoSel" title="Строка статуса стрима: в стриме (выезжает при наведении), в шапке (за пределами видео) или скрыть. Выбор запоминается.">
+    <option value="tile">Инфо: в стриме</option>
+    <option value="header">Инфо: в шапке</option>
+    <option value="off">Инфо: скрыть</option>
+  </select>
   <div id="stats">
+    <span>Устройство <b id="sName">—</b></span>
     <span>FPS <b id="sFps">—</b></span>
     <span>Битрейт <b id="sKbps">—</b></span>
     <span>RTT <b id="sRtt">—</b></span>
@@ -405,7 +422,7 @@ const EV = {
   TOUCH2:"_touch2", MOVE:"_move", KEY:"_key", TEXT:"_text", PING:"_ping", PONG:"_pong",
   FORCEI:"_forceI", SWITCH_QUALITY:"_switch_quality"
 };
-const APP_VERSION = "2.0";   // версия клиента: повышай при каждом новом релизе обновления
+const APP_VERSION = "2.1";   // версия клиента: повышай при каждом новом релизе обновления
 const UPDATE_INTERVAL = 10 * 60 * 1000;  // как часто проверять обновления (мс)
 const $ = id => document.getElementById(id);
 const grid = $("grid"), logEl = $("log");
@@ -500,6 +517,11 @@ $("prefMacBar").addEventListener("change", () => {
   prefs.ui.macBar = $("prefMacBar").checked ? true : false;
   savePrefs();
   for (const s of streams) s.renderMacBar();
+});
+$("infoSel").addEventListener("change", () => {
+  prefs.ui.info = $("infoSel").value;   // tile | header | off
+  savePrefs();
+  applyInfoMode();
 });
 
 /* ---------- профили управления по умолчанию ----------
@@ -770,6 +792,7 @@ function relayout(){
   grid.style.justifyContent = "center";
   grid.style.alignContent = "center";
   streams.forEach(s => s.applyRotation());
+  applyBarsForTile(focused && focused.tile);   // сохранить раскладку панелей при смене размера
 }
 window.addEventListener("resize", relayout);
 
@@ -779,6 +802,7 @@ function mountSharedUI(tile){
     const el = $(id);
     if (el && el.parentNode !== target) target.appendChild(el);
   }
+  if (tile) requestAnimationFrame(() => applyBarsForTile(tile));   // вспомнить место панелей
 }
 function setKeysEnabled(on){
   const kb = $("keybar");
@@ -831,6 +855,8 @@ function toast(msg){
 }
 function refreshHeaderStats(){
   const s = focused;
+  const nm = $("sName");
+  if (nm) nm.textContent = s ? ((s.dev && (s.dev.note || s.dev.alias)) || String(s.dev.deviceId)) : "—";
   $("sFps").textContent = s ? s.fps : "—";
   $("sKbps").textContent = s ? s.kbps : "—";
   $("sRtt").textContent = s ? Math.round(s.rtt) + " мс" : "—";
@@ -931,16 +957,16 @@ class Stream {
       <div class="tzone"></div>
       <div class="macbar"></div>
       <div class="toverlay"><div class="msg"><b>Открываю стрим…</b></div></div>
-      <div class="tbar">
+      <div class="tinfo">
+        <button class="tgrip" title="Зажми и перетащи строку статуса. У правого края раскрывается влево.">⠿</button>
         <span class="tname" title="${escapeHtml(name)}">${escapeHtml(name)}</span>
         <span class="tstate badge">ожидание</span>
         <span class="tstat"></span>
-        <span class="kbflag">⌨ ВВОД</span>
-        <button class="tinput" title="Режим ввода (Ctrl+Space / F2): клавиши печатают прямо в поле на телефоне, а не нажимают кнопки">⌨</button>
-        <button class="trot" title="Повернуть экран на 90°">⟳</button>
       </div>
       <div class="ttoolsbar v">
         <button class="tgrip" title="Перетащить панель — у края встанет вертикально или горизонтально">⠿</button>
+        <button class="tinput" title="Режим ввода (Ctrl+Space / F2): клавиши печатают прямо в поле на телефоне, а не нажимают кнопки">⌨</button>
+        <button class="trot" title="Повернуть экран на 90°">⟳</button>
         <button class="trecon" title="Быстрый переподключить стрим (если управление зависло)">↻</button>
         <button class="tclose" title="Закрыть стрим">✕</button>
       </div>`;
@@ -951,6 +977,8 @@ class Stream {
     this.tOverlay = t.querySelector(".toverlay");
     this.tState = t.querySelector(".tstate");
     this.tStat = t.querySelector(".tstat");
+    this.tInfo = t.querySelector(".tinfo");
+    if (this.tInfo) this.tInfo.style.display = infoMode() === "tile" ? "" : "none";
     grid.appendChild(t);
 
     this.video.addEventListener("loadeddata", () => { this.applyRotation(); this.layoutZones(); });
@@ -961,6 +989,8 @@ class Stream {
     t.querySelector(".ttoolsbar .trecon").onclick = (e) => { e.stopPropagation(); this.reconnectNow(); };
     t.querySelector(".ttoolsbar .tclose").onclick = (e) => { e.stopPropagation(); this.close(); };
     this._initToolsBar(t);
+    this._initInfoBar(t);
+    requestAnimationFrame(() => applyBarsForTile(t));
     t.addEventListener("pointerdown", (e) => this.onPointerDown(e));
     /* назначение клавиши/кнопки мыши перехватываем в фазе захвата: клик по любой
        точке плитки (в т.ч. прямо по зоне-кнопке) сработает как назначение, а не как тап */
@@ -1000,7 +1030,7 @@ class Stream {
       bar.style.top = y + "px";
     };
     bar.addEventListener("pointerdown", (e) => {
-      if (e.target.closest(".trecon,.tclose")) return;
+      if (e.target.closest(".trecon,.tclose,.tinput,.trot")) return;   // кнопки — не тащим, а нажимаем
       e.stopPropagation(); e.preventDefault();
       const p = pos();
       bx = p.x; by = p.y; sx = e.clientX; sy = e.clientY;
@@ -1018,17 +1048,52 @@ class Stream {
       dragging = false;
       bar.classList.remove("drag");
       this._snapToolsBar(t, bar, setPos);
+      saveBarPos("tools", t, bar);
     };
     bar.addEventListener("pointerup", end);
     bar.addEventListener("pointercancel", end);
   }
   _snapToolsBar(t, bar, setPos){ snapBarToEdge(t, bar, setPos); }
 
+  /* --- строка статуса: таскается за ⠿, у правого края раскрывается влево.
+     Содержимое (имя/статус/цифры) спрятано и выезжает при наведении. --- */
+  _initInfoBar(t){
+    const bar = t.querySelector(".tinfo");
+    if (!bar) return;
+    let dragging = false, sx = 0, sy = 0, bx = 0, by = 0;
+    const pos = () => {
+      const r = bar.getBoundingClientRect(), tr = t.getBoundingClientRect();
+      return { x: r.left - tr.left, y: r.top - tr.top };
+    };
+    bar.addEventListener("pointerdown", (e) => {
+      e.stopPropagation(); e.preventDefault();
+      const p = pos();
+      bx = p.x; by = p.y; sx = e.clientX; sy = e.clientY;
+      dragging = true;
+      try{ bar.setPointerCapture(e.pointerId); }catch(_){}
+      bar.classList.add("drag");
+    });
+    bar.addEventListener("pointermove", (e) => {
+      if (!dragging) return;
+      e.stopPropagation(); e.preventDefault();
+      barSetPos(t, bar, bx + (e.clientX - sx), by + (e.clientY - sy));
+    });
+    const end = () => {
+      if (!dragging) return;
+      dragging = false;
+      bar.classList.remove("drag");
+      snapInfoToEdge(t, bar);
+      saveBarPos("info", t, bar);
+    };
+    bar.addEventListener("pointerup", end);
+    bar.addEventListener("pointercancel", end);
+  }
+
   /* --- мелкие утилиты состояния --- */
   setState(txt, on){
     this.stateTxt = txt; this.stateOn = !!on;
     this.tState.textContent = txt;
-    this.tState.className = "badge" + (on ? " on" : "");
+    this.tState.className = "tstate badge" + (on ? " on" : "");   // класс tstate нужен для авто-скрытия
     if (focused === this) refreshHeaderStats();
   }
   setOverlay(title, sub){
@@ -1585,13 +1650,13 @@ class Stream {
   /* клик по плитке в режиме назначения = назначить кнопку мыши (ловим в capture) */
   onBindCapture(e){
     if (!this.editing || !this.isBinding()) return;
-    if (e.target.closest && e.target.closest("button, input, label, select, textarea, #editbar, #macpanel, .macbar, #keybar, .ttoolsbar, #editHint")) return;
+    if (e.target.closest && e.target.closest("button, input, label, select, textarea, #editbar, #macpanel, .macbar, #keybar, .ttoolsbar, .tinfo, #editHint")) return;
     this.applyBinding("Mouse" + e.button);
     e.preventDefault(); e.stopPropagation();
   }
   onPointerDown(e){
     if (this.editing){
-      const onUI = !!(e.target.closest && e.target.closest("button, input, label, select, textarea, .kbbar, .macbar, .macmark, #keybar, .ttoolsbar, .tbar, #editbar, #macpanel, #editHint"));
+      const onUI = !!(e.target.closest && e.target.closest("button, input, label, select, textarea, .kbbar, .macbar, .macmark, #keybar, .ttoolsbar, .tinfo, #editbar, #macpanel, #editHint"));
       /* назначение КНОПКИ МЫШИ на зону-кнопку или макрос (нажатие по экрану игры) */
       if (!onUI && this.isBinding()){
         this.applyBinding("Mouse" + e.button);
@@ -1620,7 +1685,7 @@ class Stream {
       }
       return;
     }
-    if (e.target.closest && e.target.closest("button, input, label, select, textarea, .kbbar, .macbar, .macmark, #keybar, .ttoolsbar, .tbar, #macpanel")) return;  // панели/поля — не тач
+    if (e.target.closest && e.target.closest("button, input, label, select, textarea, .kbbar, .macbar, .macmark, #keybar, .ttoolsbar, .tinfo, #macpanel")) return;  // панели/поля — не тач
     if (!this.pc || this.pc.connectionState !== "connected") return;
     /* кнопка мыши, назначенная на зону или макрос, срабатывает как обычное нажатие */
     const mcode = "Mouse" + e.button;
@@ -2279,6 +2344,96 @@ function snapBarToEdge(tile, bar, setPos){
   bar.classList.remove("noanim");
 }
 
+/* --- строка статуса: прилипание к краю. У правого края помечаем .right, чтобы при
+   раскрытии росла влево и не вылезала за плитку. --- */
+function snapInfoToEdge(tile, bar){
+  const SNAP = 14, INSET = 6;
+  bar.classList.add("noanim");
+  const r = bar.getBoundingClientRect(), tr = tile.getBoundingClientRect();
+  let x = r.left - tr.left, y = r.top - tr.top;
+  const w = bar.offsetWidth, h = bar.offsetHeight;
+  const tw = tile.clientWidth, th = tile.clientHeight;
+  const d = { left: x, right: tw - (x + w), top: y, bottom: th - (y + h) };
+  let best = "", bestV = SNAP + 1;
+  for (const k in d){ if (d[k] < bestV){ best = k; bestV = d[k]; } }
+  bar.classList.toggle("right", best === "right");
+  if (bestV > SNAP) barSetPos(tile, bar, x, y);
+  else if (best === "left") barSetPos(tile, bar, INSET, y);
+  else if (best === "right") barSetPos(tile, bar, tw - w - INSET, y);
+  else if (best === "top") barSetPos(tile, bar, x, INSET);
+  else if (best === "bottom") barSetPos(tile, bar, x, th - h - INSET);
+  bar.classList.remove("noanim");
+}
+
+/* --- запоминание положения плавающих панелей (в долях плитки — не зависит от размера окна) --- */
+function barSetPos(tile, bar, x, y){
+  const w = bar.offsetWidth, h = bar.offsetHeight;
+  x = Math.max(0, Math.min(tile.clientWidth - w, x));
+  y = Math.max(0, Math.min(tile.clientHeight - h, y));
+  bar.style.bottom = "auto";
+  if (bar.classList.contains("right")){
+    bar.style.left = "auto";
+    bar.style.right = (tile.clientWidth - x - w) + "px";
+  } else {
+    bar.style.right = "auto";
+    bar.style.left = x + "px";
+  }
+  bar.style.top = y + "px";
+}
+function saveBarPos(kind, tile, bar){
+  if (!tile || !bar) return;
+  const r = bar.getBoundingClientRect(), tr = tile.getBoundingClientRect();
+  const w = bar.offsetWidth, h = bar.offsetHeight;
+  const tw = tile.clientWidth, th = tile.clientHeight;
+  const x = r.left - tr.left, y = r.top - tr.top;
+  prefs.ui.bars = prefs.ui.bars || {};
+  const spec = {
+    fx: (tw - w) > 0 ? +(x / (tw - w)).toFixed(4) : 0,
+    fy: (th - h) > 0 ? +(y / (th - h)).toFixed(4) : 0,
+    right: bar.classList.contains("right") ? 1 : 0
+  };
+  if (bar.classList.contains("v")) spec.v = 1;
+  else if (bar.classList.contains("h")) spec.v = 0;
+  prefs.ui.bars[kind] = spec;
+  savePrefs();
+}
+function applyBarPos(kind, tile, bar){
+  const spec = prefs.ui.bars && prefs.ui.bars[kind];
+  if (!spec || !tile || !bar || !tile.isConnected) return false;
+  if (bar.offsetParent === null) return false;   // скрыта (режим «в шапке»/«скрыть»)
+  if (spec.v !== undefined){ bar.classList.toggle("v", !!spec.v); bar.classList.toggle("h", !spec.v); }
+  bar.classList.toggle("right", !!spec.right);
+  const w = bar.offsetWidth, h = bar.offsetHeight;
+  barSetPos(tile, bar, Math.round(spec.fx * (tile.clientWidth - w)), Math.round(spec.fy * (tile.clientHeight - h)));
+  return true;
+}
+/* применяем сохранённые позиции к панелям конкретной плитки */
+function applyBarsForTile(tile){
+  if (!tile || !tile.isConnected || !tile.clientWidth) return;
+  const tools = tile.querySelector(".ttoolsbar");
+  if (tools) applyBarPos("tools", tile, tools);
+  const info = tile.querySelector(".tinfo");
+  if (info) applyBarPos("info", tile, info);
+  const kb = $("keybar");
+  if (kb && kb.parentElement === tile){ kb.classList.remove("right"); applyBarPos("keys", tile, kb); }
+}
+
+/* ---------- строка статуса: в стриме / в шапке / скрыть ---------- */
+function infoMode(){
+  const m = prefs.ui.info;
+  return (m === "tile" || m === "off") ? m : "header";
+}
+function applyInfoMode(){
+  const mode = infoMode();
+  const sel = $("infoSel"); if (sel) sel.value = mode;
+  const st = $("stats"); if (st) st.style.display = (mode === "header") ? "flex" : "none";
+  for (const s of streams){
+    if (!s.tInfo) continue;
+    s.tInfo.style.display = (mode === "tile") ? "" : "none";
+  }
+  applyBarsForTile(focused && focused.tile);
+}
+
 /* ---------- клавиши телефона: панель поверх активного стрима ---------- */
 $("keybar").querySelectorAll(".keybtn").forEach(b => {
   b.onclick = () => { const s = focused; if (s) s.sendKey(Number(b.dataset.key)); };
@@ -2328,6 +2483,7 @@ $("keybar").addEventListener("pointerup", e => e.stopPropagation());
     dragging = false;
     bar.classList.remove("drag");
     const t = tile(); if (t) snapBarToEdge(t, bar, setPos);
+    const t2 = tile(); if (t2) saveBarPos("keys", t2, bar);
   };
   bar.addEventListener("pointerup", end);
   bar.addEventListener("pointercancel", end);
@@ -2830,6 +2986,7 @@ async function boot(){
     $("prefSnd").checked = prefs.ui.sound !== false;   // звук по умолчанию включён
     $("prefEnterAuto").checked = prefs.ui.enterAuto !== false;   // авто-Enter по умолчанию включён
     $("prefMacBar").checked = prefs.ui.macBar !== false;         // плашка макросов по умолчанию видна
+    applyInfoMode();                                             // строка статуса: в шапке/в стриме/скрыта
     setSide(prefs.ui.side === "compact" || prefs.ui.side === "hidden" ? prefs.ui.side : "full", false);
     const aj = await fetch("/api/accounts").then(r => r.json());
     accounts = (aj && aj.accounts) || [];
